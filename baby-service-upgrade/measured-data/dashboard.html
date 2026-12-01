@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">$refresh
+<title>Baby service upgrade</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f2;color:#192c2a;font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+main{max-width:960px;margin:0 auto;padding:clamp(22px,5vw,64px) 20px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:2px solid #24534b;padding-bottom:18px}
+h1{font:600 clamp(28px,5vw,44px)/1.12 "DM Sans",system-ui,sans-serif;letter-spacing:-.045em;margin:0}
+strong,li span{font-size:14px;color:#234e48}strong{border:1px solid #839e95;border-radius:24px;padding:5px 14px}h2{font-size:21px;margin:30px 0 10px}
+ol{padding:0;list-style:none}li{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #cdd8d1}
+small{display:block;color:#4c605b}section{overflow:auto}table{width:100%;border-collapse:collapse;background:white}
+td,th{padding:10px;text-align:left;border-bottom:1px solid #d8e1da}th{font-size:13px;color:#435a53}code{font:13px "IBM Plex Mono",monospace}
+.container-id{overflow-wrap:anywhere}a{color:#176552}p[role=alert]{background:#ffe8dc;padding:12px;color:#782e12}
+</style></head><body><main><header><h1>Baby service upgrade</h1><strong>$status</strong></header>
+<p>Instance <code>ledger</code> · SQLite on a TPM-encrypted disk · <code>/data/records.sqlite3</code></p>
+$error<section aria-labelledby="container-ids"><h2 id="container-ids">Container IDs</h2>
+<table><thead><tr><th>Replacement stage</th><th>Podman container ID</th></tr></thead><tbody>
+<tr><th scope="row">v1 before replacement</th><td><code class="container-id">$before_id</code></td></tr>
+<tr><th scope="row">v2 after replacement</th><td><code class="container-id">$after_id</code></td></tr>
+</tbody></table></section><h2>Upgrade checks</h2><ol>$steps</ol><section><h2>Record history</h2><table>
+<thead><tr><th>Operation</th><th>Record ID</th><th>Value</th><th>Revision</th></tr></thead>
+<tbody>$records</tbody></table></section><p><a href="result.json">View JSON evidence</a></p></main></body></html>

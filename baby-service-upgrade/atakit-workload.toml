@@ -1,0 +1,52 @@
+format = 16
+
+[workload]
+name = "baby-service-upgrade"
+version = "v0.1.0"
+base-image-mode = "blacklist"
+image = { file = "./parent.tar" }
+entrypoint = ["/usr/local/bin/python"]
+command = ["-B", "-u", "/atakit-portal/measured-data/manager.py"]
+ports = ["3200:3200/tcp"]
+atakit-portal = true
+measured-data = true
+restart = "unless-stopped"
+boot-disk-size = "36GB"
+
+[package]
+measured-data = ["/manager.py", "/dashboard.html", "/v1.tar", "/v2.tar"]
+
+[workload.storage.report]
+disk = "service-data"
+base-path = "/reports"
+mount-path = "/reports"
+access = ["read", "write"]
+
+[baby-container]
+enabled = true
+max-instances = 1
+
+[baby-container.slots.database]
+parent-service = "baby-service-upgrade"
+image-selection = "single"
+max-instances = 1
+
+[baby-container.slots.database.lifecycle]
+image-retention = "disk"
+instance-retention = "disk"
+restart = "on-workload-start"
+rootfs = "writable"
+rootfs-size-mib = 128
+
+[baby-container.slots.database.storage.records]
+disk = "service-data"
+base-path = "/databases"
+mount-path = "/data"
+scope = "instance"
+retention = "disk"
+access = ["read", "write"]
+
+[disks.service-data]
+index = 10
+size = "10GB"
+encryption = { unlock_method = ["tpm"], bind = ["workload"] }

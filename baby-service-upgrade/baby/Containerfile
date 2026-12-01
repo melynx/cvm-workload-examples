@@ -1,0 +1,6 @@
+FROM docker.io/library/python:3.12-alpine
+ARG VERSION
+RUN test "$VERSION" = v1 || test "$VERSION" = v2
+ENV SERVICE_VERSION=$VERSION
+COPY service.py /service.py
+ENTRYPOINT ["/usr/local/bin/python", "-B", "-u", "/service.py"]
