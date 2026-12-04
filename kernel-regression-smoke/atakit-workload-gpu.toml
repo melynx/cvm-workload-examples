@@ -1,0 +1,14 @@
+format = 17
+
+[workload]
+name = "kernel-regression-gpu"
+version = "v0.1.0"
+base-image-mode = "blacklist"
+image = { build = ".", containerfile = "Containerfile" }
+ports = ["8080:8080/tcp", "5201:5201/tcp"]
+gpu = true
+restart = "unless-stopped"
+boot-disk-size = "40GB"
+
+[workload.attributes]
+"atakit.attestation.v1.tee.platform-profiles.allowed" = ["gcp-sev"]
