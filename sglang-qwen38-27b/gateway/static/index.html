@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ATAKIT Confidential SGLang · Qwen3.8-27B Dashboard</title>
+<style>
+  :root {
+    --bg: #0b0f17;
+    --card: #121826;
+    --border: #232d42;
+    --text: #e6edf7;
+    --muted: #8ea0bc;
+    --accent: #4f9cff;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --err: #ef4444;
+    --code-bg: #090d14;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 22px;
+  }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
+  .subtitle { color: var(--muted); font-size: 13px; margin-top: 3px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card);
+  }
+  .badge.ok { color: var(--ok); border-color: rgba(34,197,94,0.35); background: rgba(34,197,94,0.1); }
+  .badge.warn { color: var(--warn); border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.1); }
+  .badge.err { color: var(--err); border-color: rgba(239,68,68,0.35); background: rgba(239,68,68,0.1); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; margin-bottom: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px; font-size: 15px; font-weight: 650; display: flex;
+    align-items: center; justify-content: space-between; gap: 8px;
+  }
+  .kv { display: grid; grid-template-columns: 165px 1fr; gap: 6px 12px; font-size: 13px; }
+  .kv .k { color: var(--muted); }
+  .kv .v { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+  .progress-wrap {
+    margin-top: 12px; background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; height: 10px; overflow: hidden;
+  }
+  .progress-bar { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s ease; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  button, a.btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+    font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid var(--border);
+    background: #1a2438; color: var(--text); text-decoration: none; cursor: pointer;
+  }
+  button.primary, a.btn.primary { background: #1d4ed8; border-color: #2563eb; }
+  button:hover, a.btn:hover { filter: brightness(1.12); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  pre {
+    background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 12px; overflow-x: auto; font-size: 12px; margin: 8px 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #cbd5e1; white-space: pre-wrap; word-break: break-all;
+  }
+  .tabs { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .tab { padding: 5px 11px; font-size: 12px; border-radius: 6px; background: var(--code-bg); border: 1px solid var(--border); cursor: pointer; color: var(--muted); }
+  .tab.active { color: var(--text); border-color: var(--accent); background: rgba(79,156,255,0.12); }
+  .notice {
+    font-size: 12px; color: var(--muted); background: rgba(79,156,255,0.08);
+    border: 1px solid rgba(79,156,255,0.25); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;
+  }
+  .chat-row { display: flex; gap: 8px; margin-top: 10px; }
+  input[type=text] {
+    flex: 1; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 12px; color: var(--text); font-size: 13px;
+  }
+  .small { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>ATAKIT Confidential Inference · Qwen3.8-27B (BF16)</h1>
+      <div class="subtitle">SGLang on GCP AMD SEV + NVIDIA RTX PRO 6000 Blackwell · Self-Signed Attested TLS Endpoint</div>
+    </div>
+    <div class="badges">
+      <span id="badge-model" class="badge warn">Model: loading…</span>
+      <span id="badge-tls" class="badge warn">TLS Binding: checking…</span>
+      <span id="badge-portal" class="badge warn">Portal: checking…</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>
+        <span>Served Model &amp; Weight Integrity</span>
+        <span id="phase-pill" class="small"></span>
+      </h2>
+      <div class="kv">
+        <div class="k">Model ID</div><div class="v" id="m-id">—</div>
+        <div class="k">Precision</div><div class="v" id="m-prec">—</div>
+        <div class="k">Pinned HF Revision</div><div class="v" id="m-rev">—</div>
+        <div class="k">Weights Manifest SHA256</div><div class="v" id="m-sha">—</div>
+        <div class="k">Verified Files</div><div class="v" id="m-files">—</div>
+        <div class="k">GPU Device</div><div class="v" id="m-gpu">—</div>
+        <div class="k">OpenAI Base URL</div><div class="v" id="m-url">—</div>
+      </div>
+      <div class="progress-wrap"><div id="m-bar" class="progress-bar"></div></div>
+      <div id="m-err" class="small" style="color:var(--err);margin-top:8px;"></div>
+    </section>
+
+    <section class="card">
+      <h2>
+        <span>Self-Signed Endpoint TLS Certificate</span>
+        <span id="tls-bound-label" class="small"></span>
+      </h2>
+      <div class="kv">
+        <div class="k">Cert SHA-256 (DER)</div><div class="v" id="t-sha">—</div>
+        <div class="k">SPKI SHA-256</div><div class="v" id="t-spki">—</div>
+        <div class="k">SAN IPs / DNS</div><div class="v" id="t-san">—</div>
+        <div class="k">Valid Window</div><div class="v" id="t-valid">—</div>
+        <div class="k">Bound Session ID</div><div class="v" id="t-sid">—</div>
+        <div class="k">Portal Signature</div><div class="v" id="t-sig">—</div>
+      </div>
+      <div class="btn-row">
+        <a class="btn primary" href="/v1/attestation/tls-cert.pem" download="sglang-qwen38-27b-cvm.crt">Download server.crt</a>
+        <a class="btn" href="/v1/attestation/tls-binding.json" target="_blank">View TLS Binding JSON</a>
+        <button id="btn-copy-pem" type="button">Copy PEM</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>
+      <span>CVM + GPU Attestation Results</span>
+      <button id="btn-fetch-evidence" class="primary" type="button">Fetch Fresh Evidence (Random Nonce)</button>
+    </h2>
+    <div class="notice">
+      <strong>Zero-Trust Rule:</strong> Never rely solely on a CVM reporting its own health. Verify this CVM's AMD SEV + NVIDIA Blackwell SPDM 1.1 attestation independently from your own machine using <code>atakit cloud verify-session --require-gpu</code>, <code>atakit-verifierd</code>, or <code>client/verify_endpoint.py</code>, then pin the verified <code>server.crt</code> below.
+    </div>
+    <div class="kv">
+      <div class="k">Attestation Mode</div><div class="v" id="a-mode">—</div>
+      <div class="k">Session ID</div><div class="v" id="a-sid">—</div>
+      <div class="k">Session Public Key</div><div class="v" id="a-pub">—</div>
+      <div class="k">Workload ID</div><div class="v" id="a-wid">—</div>
+      <div class="k">Base Image ID</div><div class="v" id="a-bid">—</div>
+      <div class="k">GPU Evidence Kind</div><div class="v" id="a-gpu">—</div>
+      <div class="k">Challenge Nonce</div><div class="v" id="a-chal">—</div>
+    </div>
+    <div id="a-verifierd" style="margin-top:10px;"></div>
+    <div class="btn-row">
+      <button id="btn-dl-evidence" type="button" disabled>Download evidence-bundle.json</button>
+    </div>
+    <pre id="a-cli">Loading independent client verification commands…</pre>
+  </section>
+
+  <section class="card">
+    <h2>Connect Your Own Client (OpenWebUI / dsh / curl / Python OpenAI SDK)</h2>
+    <div class="tabs">
+      <button class="tab active" data-tab="openwebui" type="button">OpenWebUI</button>
+      <button class="tab" data-tab="dsh" type="button">dsh / curl</button>
+      <button class="tab" data-tab="python" type="button">Python OpenAI SDK</button>
+      <button class="tab" data-tab="verify" type="button">Verify + Pin Script</button>
+    </div>
+    <pre id="client-snippet">Loading snippets…</pre>
+  </section>
+
+  <section class="card">
+    <h2>Quick Verified Inference Test (HTTPS only)</h2>
+    <div class="small" id="chat-note">Send a prompt through this HTTPS endpoint and inspect the Portal-signed inference receipt.</div>
+    <div class="chat-row">
+      <input id="chat-input" type="text" placeholder="Ask Qwen3.8-27B something…" value="In one sentence, confirm you are running." />
+      <button id="btn-send" class="primary" type="button">Send</button>
+    </div>
+    <pre id="chat-output" style="display:none;"></pre>
+  </section>
+</div>
+
+<script>
+let currentInfo = null;
+let currentCertPem = "";
+let lastEvidence = null;
+let activeTab = "openwebui";
+
+function fmtGiB(bytes) {
+  return (bytes / (1024 ** 3)).toFixed(2) + " GiB";
+}
+
+function setBadge(id, cls, text) {
+  const el = document.getElementById(id);
+  el.className = "badge " + cls;
+  el.textContent = text;
+}
+
+function renderClientSnippet() {
+  if (!currentInfo) return;
+  const ep = currentInfo.endpoint;
+  const host = ep.public_ip || window.location.hostname || "CVM_HOST";
+  const httpsBase = `https://${host}:${ep.https_port}`;
+  const model = currentInfo.model.served_model_name;
+  const certSha = currentInfo.tls.cert_sha256;
+  const snippets = {
+    openwebui: `# 1. Verify CVM + GPU attestation & save verified server.crt first:
+python3 client/verify_endpoint.py --host ${host} --out ./server.crt
+
+# 2. Launch OpenWebUI pinned to the attested self-signed cert:
+docker run -d -p 3000:8080 \\
+  -v "$PWD/server.crt:/etc/ssl/certs/atakit-cvm.crt:ro" \\
+  -e OPENAI_API_BASE_URL="${httpsBase}/v1" \\
+  -e OPENAI_API_KEY="atakit-cvm" \\
+  -e SSL_CERT_FILE="/etc/ssl/certs/atakit-cvm.crt" \\
+  -e REQUESTS_CA_BUNDLE="/etc/ssl/certs/atakit-cvm.crt" \\
+  -e NODE_EXTRA_CA_CERTS="/etc/ssl/certs/atakit-cvm.crt" \\
+  ghcr.io/open-webui/open-webui:main`,
+
+    dsh: `# Download & verify server.crt (expected SHA-256: ${certSha})
+curl -sSf http://${host}:${ep.http_bootstrap_port}/v1/attestation/tls-cert.pem -o server.crt
+
+# Use with curl or any OpenAI-compatible CLI / dsh harness:
+export SSL_CERT_FILE="$PWD/server.crt"
+export REQUESTS_CA_BUNDLE="$PWD/server.crt"
+export OPENAI_BASE_URL="${httpsBase}/v1"
+export OPENAI_API_KEY="atakit-cvm"
+
+curl --cacert ./server.crt "${httpsBase}/v1/chat/completions" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"${model}","messages":[{"role":"user","content":"Hello!"}],"max_tokens":128}'`,
+
+    python: `import httpx
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="${httpsBase}/v1",
+    api_key="atakit-cvm",
+    http_client=httpx.Client(verify="./server.crt"),
+)
+resp = client.chat.completions.create(
+    model="${model}",
+    messages=[{"role": "user", "content": "Hello from verified TLS!"}],
+    max_tokens=128,
+)
+print(resp.choices[0].message.content)`,
+
+    verify: `# Independent zero-trust verification (outside the CVM):
+# 1) Verify GCP AMD SEV + NVIDIA Blackwell GPU attestation (63/63 checks) via atakit CLI:
+atakit cloud verify-session <instance-name> --host ${host} --require-gpu \\
+  --workload-trust-pack gpu.atatp --workload-publisher-key <PUBKEY> \\
+  --collateral-trust-pack collateral.atatp --collateral-publisher-key <PUBKEY> \\
+  --report verify-report.json
+
+# 2) Verify TLS cert binding against the attested session_pubkey & save server.crt:
+python3 client/verify_endpoint.py --host ${host} --report verify-report.json --out ./server.crt`
+  };
+  document.getElementById("client-snippet").textContent = snippets[activeTab] || "";
+}
+
+async function refreshInfo() {
+  try {
+    const res = await fetch("/v1/attestation/info");
+    const data = await res.json();
+    currentInfo = data;
+
+    const m = data.model;
+    const rt = m.runtime || {};
+    document.getElementById("m-id").textContent = m.id;
+    document.getElementById("m-prec").textContent = m.precision.toUpperCase() + " (" + fmtGiB(m.total_bytes) + ")";
+    document.getElementById("m-rev").textContent = m.hf_revision;
+    document.getElementById("m-sha").textContent = m.weights_manifest_sha256;
+    document.getElementById("m-files").textContent = `${rt.verified_files ?? 0} / ${m.file_count} verified (${fmtGiB(rt.downloaded_bytes ?? 0)} downloaded)`;
+    const gpu = rt.gpu || {};
+    document.getElementById("m-gpu").textContent = gpu.name
+      ? `${gpu.name} (${gpu.memory_used_mib}/${gpu.memory_total_mib} MiB · driver ${gpu.driver_version})`
+      : "awaiting GPU telemetry";
+    document.getElementById("m-url").textContent = data.endpoint.openai_base_url;
+    document.getElementById("phase-pill").textContent = `phase: ${rt.phase || "unknown"}`;
+    document.getElementById("m-err").textContent = rt.error ? `Error: ${rt.error}` : "";
+
+    const pct = rt.sglang_ready
+      ? 100
+      : m.total_bytes > 0
+        ? Math.min(99, Math.round(((rt.downloaded_bytes || 0) / m.total_bytes) * 100))
+        : 0;
+    document.getElementById("m-bar").style.width = pct + "%";
+
+    if (rt.sglang_ready) setBadge("badge-model", "ok", "Model: READY");
+    else if (rt.phase === "error") setBadge("badge-model", "err", "Model: ERROR");
+    else setBadge("badge-model", "warn", `Model: ${rt.phase || "starting"} (${pct}%)`);
+
+    const t = data.tls;
+    document.getElementById("t-sha").textContent = t.cert_sha256;
+    document.getElementById("t-spki").textContent = t.spki_sha256;
+    document.getElementById("t-san").textContent = [...(t.san_ips || []), ...(t.san_dns || [])].join(", ");
+    document.getElementById("t-valid").textContent = `${t.not_before} -> ${t.not_after}`;
+    const bsig = t.binding_signature;
+    document.getElementById("t-sid").textContent = bsig ? bsig.session_id : (t.binding_error || "pending");
+    document.getElementById("t-sig").textContent = bsig ? bsig.signature : "—";
+    if (t.bound_to_session) {
+      setBadge("badge-tls", "ok", "TLS Binding: SIGNED");
+      document.getElementById("tls-bound-label").textContent = "Bound to Portal session key";
+    } else {
+      setBadge("badge-tls", "warn", "TLS Binding: pending");
+      document.getElementById("tls-bound-label").textContent = t.binding_error || "waiting for Portal";
+    }
+
+    if (data.portal.reachable) setBadge("badge-portal", "ok", "Portal: CONNECTED");
+    else setBadge("badge-portal", "err", "Portal: unreachable");
+
+    const host = data.endpoint.public_ip || window.location.hostname || "CVM_HOST";
+    document.getElementById("a-cli").textContent =
+`# Verify directly with atakit-verifierd (running on your machine):
+curl -sS -X POST http://127.0.0.1:19372/v1/verify -H 'Content-Type: application/json' -d '{
+  "portal": {"host": "${host}", "port": ${data.endpoint.portal_port}},
+  "base_image": "<PUBLISHER>/automata-linux:v0.4.0",
+  "workload": "<PUBLISHER>/${data.workload}:v0.1.0",
+  "require_gpu": true
+}' | jq '{verified, session_id, gpu, passed: ([.checks[] | select(.valid)] | length), total: (.checks | length)}'`;
+
+    renderClientSnippet();
+  } catch (e) {
+    console.error("refreshInfo failed", e);
+  }
+}
+
+async function fetchEvidence() {
+  const btn = document.getElementById("btn-fetch-evidence");
+  btn.disabled = true;
+  btn.textContent = "Collecting GPU + SEV Evidence…";
+  try {
+    const arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    const challenge = Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
+    const res = await fetch(`/v1/attestation/evidence?challenge=${challenge}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    lastEvidence = data;
+    const s = data.summary || {};
+    document.getElementById("a-mode").textContent = s.attestation_mode || "—";
+    document.getElementById("a-sid").textContent = s.session_id || "—";
+    const pub = currentInfo?.tls?.binding_signature?.session_pubkey?.key || "—";
+    document.getElementById("a-pub").textContent = pub;
+    document.getElementById("a-wid").textContent = s.workload_id || "—";
+    document.getElementById("a-bid").textContent = s.base_image_id || "—";
+    document.getElementById("a-gpu").textContent = s.gpu_attestation
+      ? `${s.gpu_attestation.kind} (report ${s.gpu_attestation.report_b64_len} B, cert_chain ${s.gpu_attestation.certificate_chain_b64_len} B)`
+      : "none / null";
+    document.getElementById("a-chal").textContent = "0x" + data.challenge;
+    document.getElementById("btn-dl-evidence").disabled = false;
+
+    const vp = data.verifierd_preview;
+    const vpEl = document.getElementById("a-verifierd");
+    if (vp && vp.result && Array.isArray(vp.result.checks)) {
+      const checks = vp.result.checks;
+      const passed = checks.filter(c => c.valid).length;
+      vpEl.innerHTML = `<div class="notice"><strong>In-CVM Verifier Preview:</strong> verified=${vp.result.verified} (${passed}/${checks.length} checks) · GPU=${vp.result.gpu?.status} (${vp.result.gpu?.driver_reference || "—"} / ${vp.result.gpu?.vbios_reference || "—"}). <em>Always re-verify client-side.</em></div>`;
+    } else if (vp && vp.error) {
+      vpEl.innerHTML = `<div class="small" style="color:var(--warn);">In-CVM verifier preview error: ${vp.error}</div>`;
+    } else {
+      vpEl.innerHTML = "";
+    }
+  } catch (e) {
+    document.getElementById("a-mode").textContent = "Error: " + e.message;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Fetch Fresh Evidence (Random Nonce)";
+  }
+}
+
+document.querySelectorAll(".tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    activeTab = btn.dataset.tab;
+    renderClientSnippet();
+  });
+});
+
+document.getElementById("btn-copy-pem").addEventListener("click", async () => {
+  if (!currentCertPem) {
+    const r = await fetch("/v1/attestation/tls-cert.pem");
+    currentCertPem = await r.text();
+  }
+  await navigator.clipboard.writeText(currentCertPem);
+  const b = document.getElementById("btn-copy-pem");
+  b.textContent = "Copied!";
+  setTimeout(() => (b.textContent = "Copy PEM"), 1500);
+});
+
+document.getElementById("btn-fetch-evidence").addEventListener("click", fetchEvidence);
+
+document.getElementById("btn-dl-evidence").addEventListener("click", () => {
+  if (!lastEvidence) return;
+  const blob = new Blob([JSON.stringify(lastEvidence, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `evidence-bundle-${lastEvidence.challenge.slice(0, 12)}.json`;
+  a.click();
+});
+
+document.getElementById("btn-send").addEventListener("click", async () => {
+  const out = document.getElementById("chat-output");
+  const prompt = document.getElementById("chat-input").value.trim();
+  if (!prompt || !currentInfo) return;
+  out.style.display = "block";
+  out.textContent = "Querying Qwen3.8-27B…";
+  try {
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    const res = await fetch("/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Atakit-Nonce": nonce },
+      body: JSON.stringify({
+        model: currentInfo.model.served_model_name,
+        messages: [{ role: "user", content: prompt }],
+        max_tokens: 256,
+      }),
+    });
+    const text = await res.text();
+    const reqId = res.headers.get("X-Atakit-Request-Id");
+    let display = text;
+    try {
+      const j = JSON.parse(text);
+      const reply = j.choices?.[0]?.message?.content;
+      if (reply !== undefined) display = reply;
+    } catch (_) {}
+    if (res.ok && reqId) {
+      const rRes = await fetch(`/v1/attestation/receipt/${reqId}`);
+      const receipt = rRes.ok ? await rRes.json() : null;
+      out.textContent = `${display}\n\n--- Signed Inference Receipt (${reqId}) ---\n${JSON.stringify(receipt, null, 2)}`;
+    } else {
+      out.textContent = `HTTP ${res.status}\n${display}`;
+    }
+  } catch (e) {
+    out.textContent = "Request failed: " + e.message;
+  }
+});
+
+if (window.location.protocol !== "https:") {
+  document.getElementById("chat-note").textContent =
+    "You are viewing the HTTP bootstrap port (:8000). Plaintext inference is blocked (HTTP 426); open the HTTPS endpoint (:8443) after pinning server.crt to test chat.";
+}
+
+refreshInfo().then(() => fetchEvidence());
+setInterval(refreshInfo, 5000);
+</script>
+</body>
+</html>

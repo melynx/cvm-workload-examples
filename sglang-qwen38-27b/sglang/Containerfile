@@ -1,0 +1,42 @@
+# Slim Ubuntu 24.04 (glibc 2.39, matches manylinux_2_34_x86_64 wheels) runtime container.
+# Keeps the container image small (~400 MiB) so it fits comfortably inside Automata Linux
+# v0.4.0's 8192 MiB Podman image store. On first boot, entrypoint.py installs the exact
+# SHA-256 hash-locked SGLang 1.0.0 + PyTorch cu130 + FlashInfer Blackwell stack onto the
+# TPM-encrypted /runtime disk using `uv pip install --require-hashes`.
+FROM docker.io/library/ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update -qq \
+    && apt-get install -y -qq --no-install-recommends \
+        python3.12 \
+        python3.12-dev \
+        python3.12-venv \
+        python3-pip \
+        gcc \
+        g++ \
+        libnuma1 \
+        ca-certificates \
+    && pip install --no-cache-dir --break-system-packages "uv>=0.6,<1" \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/sglang-cvm
+
+COPY model-manifest.json /opt/sglang-cvm/model-manifest.json
+COPY requirements.lock /opt/sglang-cvm/requirements.lock
+COPY entrypoint.py /opt/sglang-cvm/entrypoint.py
+
+RUN chmod 0644 /opt/sglang-cvm/model-manifest.json /opt/sglang-cvm/requirements.lock \
+    && chmod 0755 /opt/sglang-cvm/entrypoint.py
+
+ENV PYTHONUNBUFFERED=1 \
+    MODEL_MANIFEST_PATH=/opt/sglang-cvm/model-manifest.json \
+    REQUIREMENTS_LOCK_PATH=/opt/sglang-cvm/requirements.lock \
+    RUNTIME_STORAGE_ROOT=/runtime \
+    MODEL_STORAGE_ROOT=/models \
+    SGLANG_PORT=30000 \
+    STATUS_PORT=30001
+
+EXPOSE 30000 30001
+
+ENTRYPOINT ["python3.12", "-u", "/opt/sglang-cvm/entrypoint.py"]
