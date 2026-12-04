@@ -62,6 +62,11 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("qwen4", cmd)
         self.assertIn("--tool-call-parser", cmd)
         self.assertIn("--trust-remote-code", cmd)
+        # MTP speculative decoding (NEXTN) is enabled by default for Qwen4 Blackwell.
+        self.assertIn("--speculative-algorithm", cmd)
+        self.assertIn("NEXTN", cmd)
+        self.assertIn("--speculative-num-steps", cmd)
+        self.assertIn("--speculative-num-draft-tokens", cmd)
 
 
 class WeightVerificationTests(unittest.TestCase):

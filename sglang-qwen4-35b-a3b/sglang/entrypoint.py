@@ -495,7 +495,7 @@ def build_sglang_cmd(venv_python: Path, manifest: dict, model_dir: Path, port: i
     else:
         cmd.append("--no-ple-offload-embedding")
 
-    if os.environ.get("SGLANG_ENABLE_MTP", "0").strip().lower() in ("1", "true", "yes"):
+    if os.environ.get("SGLANG_ENABLE_MTP", "1").strip().lower() in ("1", "true", "yes"):
         cmd += [
             "--speculative-algorithm",
             "NEXTN",

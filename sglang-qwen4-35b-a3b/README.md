@@ -13,6 +13,20 @@ Format-17 ATAKIT confidential GPU workload serving native **FP8 `Qwen/Qwen4-35B-
   - `sglang` (`gpu = true`, `atakit-portal = false`, internal-only): downloads pinned `Qwen/Qwen4-35B-A3B-FP8` commit `4d35041fcd017a5608bd83bb65388757919d029c` to an unencrypted persistent `128GB` disk (`/models`), verifies **all 46 files** by exact byte size and full streaming SHA-256 against the measured `model-manifest.json` (`0x8d752a9ff9c813e24abdfdb831cebbc2c81ea97e231e983c5eb9e8f72c1a1d57`) on **every boot** (removing any unexpected files), and launches SGLang strictly in offline mode (`HF_HUB_OFFLINE=1`) with all FP8 experts + FP8 PLE table resident on the 96 GB Blackwell GPU (`--no-ple-offload-embedding`, `--qsa-indexer-dtype fp8_e4m3`, FlashInfer GDN, Blackwell `fp4_e4m3_block16` KV cache).
 - **Attested self-signed TLS + Signed Inference Receipts:**
   - Every `POST /v1/chat/completions` (streaming or non-streaming) produces an in-memory **Portal-signed inference receipt** (`GET /v1/attestation/receipt/{request_id}`).
+- **MTP speculative decoding enabled by default (`SGLANG_ENABLE_MTP=1`):**
+  - Launches SGLang with `--speculative-algorithm NEXTN --speculative-num-steps 3 --speculative-eagle-topk 1 --speculative-num-draft-tokens 4` (set `SGLANG_ENABLE_MTP=0` to disable).
+
+## Benchmarks (`g4-standard-48`, AMD SEV + 1× RTX PRO 6000 Blackwell 96 GB)
+
+Measured live over HTTPS with `llama-benchy 0.4.0` (`--no-cache`, `pp=2048`, `tg=128`, Blackwell FP4 KV pool `1.78M` tokens, `max_model_len=1,048,576`):
+
+| Workload | Baseline (No MTP) | MTP Enabled (`NEXTN`, default) |
+| :--- | ---: | ---: |
+| Single-stream `tg128` (`d=0 → 262K`) | 144.5 – 152.3 t/s | **170.3 – 190.8 t/s** (+18% to +29%) |
+| 1024-tok Python coding (server decode) | ~148 t/s | **218 – 224.5 t/s** (`accept len 2.55–2.62`) |
+| Single-stream 500K prefill / decode (`d=500K`) | 21,607 t/s (22.8s) / 138.8 t/s | — |
+| Concurrent `tg128` (`c=4` / `c=8`, `d=0`) | 464.2 / 664.5 t/s | **487.8 / 688.2 t/s** (peak **838 t/s** @ `c=8`) |
+| Concurrent deep prefill (`4 × 264K = 1.06M` KV) | 23,785 t/s total | — |
 
 ## Build `.atawl`
 
