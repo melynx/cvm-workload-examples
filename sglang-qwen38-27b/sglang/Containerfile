@@ -1,8 +1,9 @@
-# Slim Ubuntu 24.04 (glibc 2.39, matches manylinux_2_34_x86_64 wheels) runtime container.
-# Keeps the container image small (~400 MiB) so it fits comfortably inside Automata Linux
-# v0.4.0's 8192 MiB Podman image store. On first boot, entrypoint.py installs the exact
-# SHA-256 hash-locked SGLang 1.0.0 + PyTorch cu130 + FlashInfer Blackwell stack onto the
-# TPM-encrypted /runtime disk using `uv pip install --require-hashes`.
+# Option-A measured SGLang runtime container (Ubuntu 24.04, glibc 2.39).
+# Bakes the exact SHA-256 hash-locked SGLang 1.0.0 + PyTorch cu130 + FlashInfer Blackwell
+# virtualenv directly into /opt/venv inside the measured container image (hosted on
+# /atakit-portal/containers/ on the boot disk; no 8 GiB loopback pool cap and no first-boot
+# pip install). Runtime JIT caches (Triton/FlashInfer/Torch) use the small TPM-encrypted
+# /cache rwx disk.
 FROM docker.io/library/ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -17,26 +18,42 @@ RUN apt-get update -qq \
         g++ \
         libnuma1 \
         ca-certificates \
+        curl \
     && pip install --no-cache-dir --break-system-packages "uv>=0.6,<1" \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/sglang-cvm
 
-COPY model-manifest.json /opt/sglang-cvm/model-manifest.json
 COPY requirements.lock /opt/sglang-cvm/requirements.lock
+
+# Install SHA-256 hash-verified wheels into /opt/venv at build time, pre-create lib64
+# symlinks inside the read-only image, verify imports, and remove the uv cache.
+RUN UV_CACHE_DIR=/tmp/uv-cache uv venv --python python3.12 /opt/venv \
+    && UV_CACHE_DIR=/tmp/uv-cache uv pip install \
+        --python /opt/venv/bin/python \
+        --require-hashes \
+        --extra-index-url https://download.pytorch.org/whl/cu130 \
+        --extra-index-url https://flashinfer.ai/whl/cu130 \
+        --index-strategy unsafe-best-match \
+        -r /opt/sglang-cvm/requirements.lock \
+    && /opt/venv/bin/python -c 'from pathlib import Path; [((d.parent / "lib64").symlink_to(d)) for d in Path("/opt/venv").glob("lib/python*/site-packages/nvidia/*/lib") if d.is_dir() and not (d.parent / "lib64").exists()]' \
+    && /opt/venv/bin/python -c 'import sglang, torch, transformers, flashinfer' \
+    && rm -rf /tmp/uv-cache
+
+COPY model-manifest.json /opt/sglang-cvm/model-manifest.json
 COPY entrypoint.py /opt/sglang-cvm/entrypoint.py
 
 RUN chmod 0644 /opt/sglang-cvm/model-manifest.json /opt/sglang-cvm/requirements.lock \
     && chmod 0755 /opt/sglang-cvm/entrypoint.py
 
 ENV PYTHONUNBUFFERED=1 \
+    BAKED_VENV_PYTHON=/opt/venv/bin/python \
     MODEL_MANIFEST_PATH=/opt/sglang-cvm/model-manifest.json \
-    REQUIREMENTS_LOCK_PATH=/opt/sglang-cvm/requirements.lock \
-    RUNTIME_STORAGE_ROOT=/runtime \
+    CACHE_STORAGE_ROOT=/cache \
     MODEL_STORAGE_ROOT=/models \
     SGLANG_PORT=30000 \
     STATUS_PORT=30001
 
 EXPOSE 30000 30001
 
-ENTRYPOINT ["python3.12", "-u", "/opt/sglang-cvm/entrypoint.py"]
+ENTRYPOINT ["/opt/venv/bin/python", "-u", "/opt/sglang-cvm/entrypoint.py"]

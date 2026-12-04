@@ -18,22 +18,24 @@ cd /home/czl/work/cvm-workload-examples/sglang-qwen38-27b
 atakit workload build -d . -o .
 ```
 
-> Note: To fit comfortably inside Automata Linux v0.4.0's `8192 MiB` Podman image store, `sglang` uses a slim Ubuntu 24.04 container (~200 MiB `.atawl`) with a SHA-256 hash-locked `sglang/requirements.lock` (`sglang==1.0.0`, `torch==2.14.1+cu130`, `sglang-kernel==0.4.11`, `flashinfer-python==0.7.4`, `transformers==5.19.0`) installed onto a **TPM-encrypted `32GB` `[disks.runtime]` disk** (`access = ["read", "write", "execute"]`, bound to `baseimage` + `workload`). Public BF16 weights (~51.8 GiB) live on the **unencrypted `128GB` `[disks.models]` disk** (`access = ["read", "write"]`, re-verified against `model-manifest.json` on every boot).
+> Note: Built for Automata Linux v0.4.0 **Option A** storage (Podman's `graphroot` lives directly on `/atakit-portal/`, scaling with `--boot-disk-size` with no 8 GiB loopback cap). The SHA-256 hash-locked `sglang/requirements.lock` (`sglang==1.0.0`, `torch==2.14.1+cu130`, `sglang-kernel==0.4.11`, `flashinfer-python==0.7.4`, `transformers==5.19.0`) is baked directly into `/opt/venv` inside the measured `sglang` container image (zero first-boot `pip install`). Only a small **TPM-encrypted `10GB` `[disks.cache]` disk** (`access = ["read", "write", "execute"]`) is needed for Triton/FlashInfer JIT caches, alongside the **unencrypted `128GB` `[disks.models]` disk** (`access = ["read", "write"]`, reusable via `--attach-disk`).
 
 ## Deploy on `g4-standard-48`
 
 ```bash
-atakit cloud deploy ./sglang-qwen38-27b-v0.1.0.atawl \
+atakit cloud deploy ./sglang-qwen38-27b-v0.2.0.atawl \
   --name qwen38-27b \
   --image automata-linux:v0.4.0 \
   --target <your-g4-target> \
-  --boot-disk-size 40GB \
-  --disk-setup runtime=create \
+  --boot-disk-size 60GB \
+  --disk-setup cache=create \
   --disk-setup models=create \
   --collateral-trust-pack ./collateral.atatp --collateral-publisher-key "$PUBKEY" \
   --workload-trust-pack ./workload.atatp --workload-publisher-key "$PUBKEY" \
   --init-upload-timeout 1800
 ```
+
+To reuse an existing populated models disk (skipping the 51.8 GiB HuggingFace download), replace `--disk-setup models=create` with `--attach-disk models=<existing-disk-name>`.
 
 ## Verify Attestation & Connect OpenWebUI / `dsh`
 

@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Fail-closed runtime installer, HF weight verifier, and SGLang supervisor.
+"""Fail-closed HF weight verifier and SGLang supervisor (Option A baked image).
 
 Security split:
-- /runtime (TPM-encrypted disk bound to baseimage + workload, rwx): holds the
-  SHA-256 hash-locked SGLang 1.0.0 + PyTorch cu130 + FlashInfer virtualenv.
+- /opt/venv (read-only measured container image on Option-A boot disk): holds
+  the SHA-256 hash-locked SGLang 1.0.0 + PyTorch cu130 + FlashInfer virtualenv.
+- /cache (small TPM-encrypted disk bound to baseimage + workload, rwx): holds
+  executable JIT caches (Triton, FlashInfer, Torch C++ extensions) and writable
+  CUDA driver lib symlinks.
 - /models (unencrypted persistent disk, rw only): holds public Qwen/Qwen3.8-27B
   BF16 weights; every boot re-verifies all 28 files against the measured
   model-manifest.json by exact byte size and streaming SHA-256 before SGLang
@@ -155,10 +158,14 @@ def start_status_server(state: RuntimeState, port: int) -> ThreadingHTTPServer:
     return server
 
 
-def ensure_runtime_venv(lock_path: Path, runtime_root: Path, state: RuntimeState) -> Path:
-    """Install hash-verified SGLang 1.0.0 + cu130 wheels into TPM-encrypted /runtime/venv."""
-    if not lock_path.is_file():
-        # Allows direct execution if running in a pre-baked SGLang image.
+def ensure_runtime_venv(lock_path: Path | None, runtime_root: Path, state: RuntimeState) -> Path:
+    """Use the baked measured /opt/venv when present, or install hash-locked wheels."""
+    baked = os.environ.get("BAKED_VENV_PYTHON", "").strip()
+    if baked and Path(baked).is_file():
+        print(f"[runtime] using baked measured SGLang venv ({baked})", flush=True)
+        state.update(runtime_ready=True)
+        return Path(baked)
+    if lock_path is None or not lock_path.is_file():
         state.update(runtime_ready=True)
         return Path(sys.executable)
 
@@ -508,8 +515,13 @@ def poll_sglang_health(port: int, state: RuntimeState, stop_event: threading.Eve
 
 def main() -> int:
     manifest_path = Path(os.environ.get("MODEL_MANIFEST_PATH", "/opt/sglang-cvm/model-manifest.json"))
-    lock_path = Path(os.environ.get("REQUIREMENTS_LOCK_PATH", "/opt/sglang-cvm/requirements.lock"))
-    runtime_root = Path(os.environ.get("RUNTIME_STORAGE_ROOT", "/runtime"))
+    lock_env = os.environ.get("REQUIREMENTS_LOCK_PATH", "").strip()
+    lock_path = Path(lock_env) if lock_env else None
+    cache_storage_root = Path(
+        os.environ.get("CACHE_STORAGE_ROOT")
+        or os.environ.get("RUNTIME_STORAGE_ROOT")
+        or "/cache"
+    )
     storage_root = Path(os.environ.get("MODEL_STORAGE_ROOT", "/models"))
     sglang_port = int(os.environ.get("SGLANG_PORT", "30000"))
     status_port = int(os.environ.get("STATUS_PORT", "30001"))
@@ -520,8 +532,8 @@ def main() -> int:
     start_status_server(state, status_port)
 
     # Executable JIT caches (FlashInfer, Triton, Torch C++ extensions) stay on the TPM-encrypted
-    # /runtime disk (mounted rwx); /models stays data-only (rw, noexec).
-    cache_root = runtime_root / "cache"
+    # /cache disk (mounted rwx); /models stays data-only (rw, noexec).
+    cache_root = cache_storage_root / "cache"
     for sub in ("tmp", "flashinfer", "triton", "torch_ext", "hf"):
         (cache_root / sub).mkdir(parents=True, exist_ok=True)
 
@@ -529,7 +541,7 @@ def main() -> int:
     model_dir = storage_root / safe_repo / manifest["hf_revision"]
 
     try:
-        venv_python = ensure_runtime_venv(lock_path, runtime_root, state)
+        venv_python = ensure_runtime_venv(lock_path, cache_storage_root, state)
         prepare_weights(manifest, model_dir, state)
     except Exception as exc:
         state.update(phase="error", error=str(exc))
