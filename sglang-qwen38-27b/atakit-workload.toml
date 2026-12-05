@@ -1,0 +1,89 @@
+format = 17
+
+# Confidential GPU inference workload serving Qwen/Qwen3.8-27B (BF16) with SGLang 1.0.0
+# on a single GCP g4-standard-48 (96 GB NVIDIA RTX PRO 6000 Blackwell).
+#
+# Option-A storage & privilege separation:
+# - [workload] (gateway): public HTTPS (:8443) + read-only HTTP bootstrap (:8000),
+#   Portal Unix socket access (/run/atakit-portal.sock), NO GPU access (gpu = false).
+# - [dependencies.sglang]: direct GPU access (gpu = true), internal network only,
+#   NO public ports and NO Portal signing socket access (atakit-portal = false).
+#   The SHA-256 hash-locked SGLang 1.0.0 + PyTorch cu130 + FlashInfer virtualenv is baked
+#   directly into the measured container image on the Option-A boot disk (boot-disk-size = 60GB).
+# - [disks.cache] (10GB, TPM-encrypted, rwx): persistent executable JIT cache for Triton,
+#   FlashInfer, and Torch C++ extensions (container rootfs is read-only and /tmp is noexec).
+# - [disks.models] (128GB, unencrypted, rw-only): reusable public Qwen/Qwen3.8-27B BF16 weights,
+#   re-verified fail-closed against the measured SHA-256 model-manifest.json on every boot.
+
+[workload]
+name = "sglang-qwen38-27b"
+version = "v0.2.0"
+base-image-mode = "blacklist"
+image = { build = "./gateway", containerfile = "Containerfile" }
+ports = ["8443:8443/tcp", "8000:8000/tcp"]
+depends_on = ["sglang"]
+restart = "unless-stopped"
+atakit-portal = true
+ip-env = true
+gpu = false
+nofile = 65536
+boot-disk-size = "60GB"
+
+# Explicit opt-in for GCP G4 plain AMD SEV (required by ATAKIT v0.4.0 policy).
+[workload.attributes]
+"atakit.attestation.v1.tee.platform-profiles.allowed" = ["gcp-sev"]
+
+[workload.environment]
+WORKLOAD_NAME = "sglang-qwen38-27b"
+PORTAL_SOCKET = "/run/atakit-portal.sock"
+PORTAL_HTTPS_PORT = "2024"
+SGLANG_URL = "http://sglang:30000"
+SGLANG_STATUS_URL = "http://sglang:30001/status"
+GATEWAY_HTTPS_PORT = "8443"
+GATEWAY_HTTP_PORT = "8000"
+
+[dependencies.sglang]
+image = { build = "./sglang", containerfile = "Containerfile" }
+restart = "unless-stopped"
+atakit-portal = false
+gpu = true
+nofile = 65536
+
+[dependencies.sglang.environment]
+BAKED_VENV_PYTHON = "/opt/venv/bin/python"
+MODEL_MANIFEST_PATH = "/opt/sglang-cvm/model-manifest.json"
+CACHE_STORAGE_ROOT = "/cache"
+MODEL_STORAGE_ROOT = "/models"
+SGLANG_PORT = "30000"
+STATUS_PORT = "30001"
+DOWNLOAD_WORKERS = "4"
+SGLANG_KV_CACHE_DTYPE = "fp8_e4m3"
+SGLANG_MEM_FRACTION_STATIC = "0.78"
+SGLANG_ATTENTION_BACKEND = "triton"
+SGLANG_CHUNKED_PREFILL_SIZE = "8192"
+SGLANG_MAX_PREFILL_TOKENS = "8192"
+SGLANG_MAMBA_FULL_MEMORY_RATIO = "4.59"
+
+[dependencies.sglang.storage.cache]
+disk = "cache"
+base-path = "/sglang-cache"
+mount-path = "/cache"
+access = ["read", "write", "execute"]
+
+[dependencies.sglang.storage.models]
+disk = "models"
+base-path = "/qwen38-27b"
+mount-path = "/models"
+access = ["read", "write"]
+
+# Small TPM-encrypted rwx disk for Triton/FlashInfer/Torch JIT kernel caches.
+[disks.cache]
+index = 10
+size = "10GB"
+encryption = { unlock_method = ["tpm"], bind = ["baseimage", "workload"] }
+
+# Unencrypted persistent disk for reusable public BF16 model weights (~51.8 GiB, rw/noexec).
+[disks.models]
+index = 11
+size = "128GB"
+encryption = { unlock_method = [], bind = [] }

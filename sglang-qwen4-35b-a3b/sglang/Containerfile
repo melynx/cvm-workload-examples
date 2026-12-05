@@ -1,0 +1,76 @@
+# Option-A measured SGLang Qwen4 runtime container (Ubuntu 24.04, glibc 2.39).
+# Bakes the SHA-256 hash-locked PyTorch cu130 + FlashInfer + TileLang + Transformers +
+# tiktoken wheels plus pinned SGLang PR #55182 Qwen4 support directly into /opt/venv
+# inside the measured container image (hosted on /atakit-portal/containers/ on the
+# Option-A boot disk; zero first-boot pip install). Runtime JIT caches stay on the
+# small TPM-encrypted /cache rwx disk.
+FROM docker.io/library/ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update -qq \
+    && apt-get install -y -qq --no-install-recommends \
+        python3.12 \
+        python3.12-dev \
+        python3.12-venv \
+        python3-pip \
+        gcc \
+        g++ \
+        libnuma1 \
+        ca-certificates \
+        curl \
+    && pip install --no-cache-dir --break-system-packages "uv>=0.6,<1" \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/sglang-cvm
+
+COPY requirements.lock /opt/sglang-cvm/requirements.lock
+
+# 1) Install SHA-256 hash-locked CUDA/PyTorch/FlashInfer/TileLang/Transformers/tiktoken wheels
+#    (shares exact build cache layer with sglang-qwen38-27b).
+RUN UV_CACHE_DIR=/tmp/uv-cache uv venv --python python3.12 /opt/venv \
+    && UV_CACHE_DIR=/tmp/uv-cache uv pip install \
+        --python /opt/venv/bin/python \
+        --require-hashes \
+        --extra-index-url https://download.pytorch.org/whl/cu130 \
+        --extra-index-url https://flashinfer.ai/whl/cu130 \
+        --index-strategy unsafe-best-match \
+        -r /opt/sglang-cvm/requirements.lock \
+    && /opt/venv/bin/python -c 'from pathlib import Path; [((d.parent / "lib64").symlink_to(d)) for d in Path("/opt/venv").glob("lib/python*/site-packages/nvidia/*/lib") if d.is_dir() and not (d.parent / "lib64").exists()]' \
+    && /opt/venv/bin/python -c 'import sglang, torch, transformers, flashinfer' \
+    && rm -rf /tmp/uv-cache
+
+# 2) Overlay pinned SGLang PR #55182 pure-Python Qwen4 package (verified by SHA-256).
+ARG SGLANG_QWEN4_COMMIT=b69214f35e86050e9e7663fefb0836c2b630b323
+ARG SGLANG_QWEN4_SHA256=1bafd4439ea54aad55291ab47789810d0b8d61343c9d81fbc77355bee8c3dd81
+
+RUN curl -fsSL "https://github.com/sgl-project/sglang/archive/${SGLANG_QWEN4_COMMIT}.tar.gz" -o /tmp/sglang-qwen4.tar.gz \
+    && echo "${SGLANG_QWEN4_SHA256}  /tmp/sglang-qwen4.tar.gz" | sha256sum -c - \
+    && mkdir -p /tmp/sglang-src \
+    && tar -xzf /tmp/sglang-qwen4.tar.gz -C /tmp/sglang-src --strip-components=1 \
+    && UV_CACHE_DIR=/tmp/uv-cache uv pip install \
+        --python /opt/venv/bin/python \
+        --no-deps \
+        --no-build-isolation \
+        --reinstall-package sglang \
+        /tmp/sglang-src/python \
+    && /opt/venv/bin/python -c 'import sglang, torch, transformers, flashinfer, tiktoken, tilelang; from sglang.srt.models.qwen4_exp import Qwen4ExpForConditionalGeneration' \
+    && rm -rf /tmp/sglang-qwen4.tar.gz /tmp/sglang-src /tmp/uv-cache
+
+COPY model-manifest.json /opt/sglang-cvm/model-manifest.json
+COPY entrypoint.py /opt/sglang-cvm/entrypoint.py
+
+RUN chmod 0644 /opt/sglang-cvm/model-manifest.json /opt/sglang-cvm/requirements.lock \
+    && chmod 0755 /opt/sglang-cvm/entrypoint.py
+
+ENV PYTHONUNBUFFERED=1 \
+    BAKED_VENV_PYTHON=/opt/venv/bin/python \
+    MODEL_MANIFEST_PATH=/opt/sglang-cvm/model-manifest.json \
+    CACHE_STORAGE_ROOT=/cache \
+    MODEL_STORAGE_ROOT=/models \
+    SGLANG_PORT=30000 \
+    STATUS_PORT=30001
+
+EXPOSE 30000 30001
+
+ENTRYPOINT ["/opt/venv/bin/python", "-u", "/opt/sglang-cvm/entrypoint.py"]

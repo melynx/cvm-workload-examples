@@ -1,0 +1,26 @@
+FROM docker.io/library/python:3.12-slim
+
+WORKDIR /opt/gateway
+
+RUN pip install --no-cache-dir \
+    "aiohttp>=3.10,<4" \
+    "cryptography>=43,<47"
+
+COPY model-manifest.json /opt/gateway/model-manifest.json
+COPY tls_attest.py /opt/gateway/tls_attest.py
+COPY app.py /opt/gateway/app.py
+COPY static /opt/gateway/static
+
+RUN chmod 0644 /opt/gateway/model-manifest.json /opt/gateway/tls_attest.py /opt/gateway/app.py
+
+ENV PYTHONUNBUFFERED=1 \
+    MODEL_MANIFEST_PATH=/opt/gateway/model-manifest.json \
+    PORTAL_SOCKET=/run/atakit-portal.sock \
+    SGLANG_URL=http://sglang:30000 \
+    SGLANG_STATUS_URL=http://sglang:30001/status \
+    GATEWAY_HTTPS_PORT=8443 \
+    GATEWAY_HTTP_PORT=8000
+
+EXPOSE 8443 8000
+
+ENTRYPOINT ["python3", "-u", "/opt/gateway/app.py"]
