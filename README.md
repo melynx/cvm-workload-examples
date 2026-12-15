@@ -1,12 +1,14 @@
 # CVM Workload Examples
 
-Ready-to-run workloads for Confidential VMs. Published examples are built,
-registered on Hoodi, and attached to this repo's GitHub Releases, so you can
-pull and deploy them without rebuilding. Local smoke and regression examples can
-be built from source with `atakit workload build`.
+These examples run on confidential VMs. For examples registered on Hoodi,
+you can pull prebuilt archives from GitHub Releases. Build the examples
+marked **source** locally with `atakit workload build`. For the Qwen4 GPU
+dashboard, follow the [G4 Spot guide](sglang-qwen4-35b-a3b/) instead of
+the Hoodi quick start below.
 
 | Example | Checkout version | What it demonstrates |
 | --- | --- | --- |
+| [sglang-qwen4-35b-a3b](sglang-qwen4-35b-a3b/) | `v0.1.0` source | Confidential GPU inference on GCP G4 Spot with a live dashboard, GPU attestation, HTTPS and signed receipts |
 | [fedora-oci](fedora-oci/) | `v0.0.17` | Fedora shell-in box with SSH and debugging/networking tools |
 | [multi-container-example](multi-container-example/) | `v0.5.5` | Three containers sharing a persistent disk and container network |
 | [baby-container-tester](baby-container-tester/) | `v0.2.0` | Portable TDX/SEV-SNP baby-container image, lifecycle, and payload-size dashboard |
@@ -18,11 +20,11 @@ be built from source with `atakit workload build`.
 | [portal-pr-regression-smoke](portal-pr-regression-smoke/) | `v0.1.3` | Regression coverage for portal baby-container capability and storage behavior |
 | [portal-socket-dashboard](portal-socket-dashboard/) | `v0.3.0` source | GCP TDX dashboard that compares Solidity-registry and signed trust-pack verifier authorities over the same portal socket evidence |
 
-The current published base image is `automata-linux:v0.3.0-debug`. The quick
+The Hoodi quick start uses `automata-linux:v0.3.0-debug`. The quick
 start below follows the GCP TDX `c3-standard-4` path previously validated on
 Hoodi.
 
-Published releases other than `storage-ip-env-smoke:v0.1.3` whitelist only
+Hoodi releases other than `storage-ip-env-smoke:v0.1.3` whitelist only
 `automata-linux:v0.3.0-debug`. The existing
 `storage-ip-env-smoke:v0.1.3` release keeps an empty blacklist and permits
 `automata-linux:v0.3.0-debug`.

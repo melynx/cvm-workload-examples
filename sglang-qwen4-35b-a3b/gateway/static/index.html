@@ -1,456 +1,1764 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ATAKIT Confidential SGLang · Qwen4-35B-A3B-FP8 Dashboard</title>
-<style>
-  :root {
-    --bg: #0b0f17;
-    --card: #121826;
-    --border: #232d42;
-    --text: #e6edf7;
-    --muted: #8ea0bc;
-    --accent: #4f9cff;
-    --ok: #22c55e;
-    --warn: #f59e0b;
-    --err: #ef4444;
-    --code-bg: #090d14;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.5;
-  }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; }
-  header {
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
-    gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 22px;
-  }
-  h1 { margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.01em; }
-  .subtitle { color: var(--muted); font-size: 13px; margin-top: 3px; }
-  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
-  .badge {
-    font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px;
-    border: 1px solid var(--border); background: var(--card);
-  }
-  .badge.ok { color: var(--ok); border-color: rgba(34,197,94,0.35); background: rgba(34,197,94,0.1); }
-  .badge.warn { color: var(--warn); border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.1); }
-  .badge.err { color: var(--err); border-color: rgba(239,68,68,0.35); background: rgba(239,68,68,0.1); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; margin-bottom: 16px; }
-  .card {
-    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-    padding: 18px 20px; margin-bottom: 16px;
-  }
-  .card h2 {
-    margin: 0 0 12px; font-size: 15px; font-weight: 650; display: flex;
-    align-items: center; justify-content: space-between; gap: 8px;
-  }
-  .kv { display: grid; grid-template-columns: 165px 1fr; gap: 6px 12px; font-size: 13px; }
-  .kv .k { color: var(--muted); }
-  .kv .v { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
-  .progress-wrap {
-    margin-top: 12px; background: var(--code-bg); border: 1px solid var(--border);
-    border-radius: 8px; height: 10px; overflow: hidden;
-  }
-  .progress-bar { height: 100%; background: var(--accent); width: 0%; transition: width 0.3s ease; }
-  .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-  button, a.btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
-    font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid var(--border);
-    background: #1a2438; color: var(--text); text-decoration: none; cursor: pointer;
-  }
-  button.primary, a.btn.primary { background: #1d4ed8; border-color: #2563eb; }
-  button:hover, a.btn:hover { filter: brightness(1.12); }
-  button:disabled { opacity: 0.5; cursor: not-allowed; }
-  pre {
-    background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
-    padding: 12px; overflow-x: auto; font-size: 12px; margin: 8px 0 0;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    color: #cbd5e1; white-space: pre-wrap; word-break: break-all;
-  }
-  .tabs { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-  .tab { padding: 5px 11px; font-size: 12px; border-radius: 6px; background: var(--code-bg); border: 1px solid var(--border); cursor: pointer; color: var(--muted); }
-  .tab.active { color: var(--text); border-color: var(--accent); background: rgba(79,156,255,0.12); }
-  .notice {
-    font-size: 12px; color: var(--muted); background: rgba(79,156,255,0.08);
-    border: 1px solid rgba(79,156,255,0.25); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px;
-  }
-  .chat-row { display: flex; gap: 8px; margin-top: 10px; }
-  input[type=text] {
-    flex: 1; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
-    padding: 9px 12px; color: var(--text); font-size: 13px;
-  }
-  .small { font-size: 12px; color: var(--muted); }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header>
-    <div>
-      <h1>ATAKIT Confidential Inference · Qwen4-35B-A3B (FP8)</h1>
-      <div class="subtitle">SGLang on GCP AMD SEV + NVIDIA RTX PRO 6000 Blackwell · Self-Signed Attested TLS Endpoint</div>
-    </div>
-    <div class="badges">
-      <span id="badge-model" class="badge warn">Model: loading…</span>
-      <span id="badge-tls" class="badge warn">TLS Binding: checking…</span>
-      <span id="badge-portal" class="badge warn">Portal: checking…</span>
-    </div>
-  </header>
-
-  <div class="grid">
-    <section class="card">
-      <h2>
-        <span>Served Model &amp; Weight Integrity</span>
-        <span id="phase-pill" class="small"></span>
-      </h2>
-      <div class="kv">
-        <div class="k">Model ID</div><div class="v" id="m-id">—</div>
-        <div class="k">Precision</div><div class="v" id="m-prec">—</div>
-        <div class="k">Pinned HF Revision</div><div class="v" id="m-rev">—</div>
-        <div class="k">Weights Manifest SHA256</div><div class="v" id="m-sha">—</div>
-        <div class="k">Verified Files</div><div class="v" id="m-files">—</div>
-        <div class="k">GPU Device</div><div class="v" id="m-gpu">—</div>
-        <div class="k">OpenAI Base URL</div><div class="v" id="m-url">—</div>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Qwen4-35B-A3B · Atakit Inference</title>
+    <style>
+      :root {
+        --bg: #090b11;
+        --card: #10131c;
+        --line: #252a37;
+        --text: #f4f5ff;
+        --muted: #a1a8bd;
+        --violet: #b09aff;
+        --mint: #66e4be;
+        --amber: #ffcb84;
+        --red: #ff909e;
+        --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        font:
+          15px/1.5 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Arial,
+          sans-serif;
+        color: var(--text);
+        background: radial-gradient(ellipse at 55% 0%, #141626 0%, transparent 60%), var(--bg);
+        min-height: 100vh;
+      }
+      button,
+      input,
+      textarea {
+        font: inherit;
+      }
+      a,
+      button {
+        color: inherit;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+          background 0.16s,
+          color 0.16s,
+          border-color 0.16s,
+          transform 0.16s;
+      }
+      button,
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        background: #1b1e2b;
+        border: 1px solid #343849;
+        border-radius: 10px;
+        padding: 10px 16px;
+        line-height: 20px;
+        font-size: 14px;
+        font-weight: 550;
+        white-space: nowrap;
+      }
+      button:hover,
+      .btn:hover {
+        border-color: #696588;
+        background: #24273a;
+      }
+      button:active,
+      .btn:active {
+        transform: translateY(1px);
+      }
+      :focus-visible {
+        outline: 2px solid var(--violet);
+        outline-offset: 4px;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .primary {
+        color: #151127;
+        background: #bba6ff;
+        border: 1px solid #cfbfff;
+        box-shadow: 0 3px 16px #916bff26;
+      }
+      .primary:hover {
+        background: #cebfff;
+        border-color: #e0d5ff;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+        vertical-align: middle;
+      }
+      .wrap {
+        width: min(1184px, 91%);
+        margin: auto;
+      }
+      header {
+        border-bottom: 1px solid #ffffff14;
+        background: #0b0d14e6;
+      }
+      .horizontal,
+      .tools,
+      nav,
+      .brand,
+      .row,
+      .actions,
+      .status,
+      .title,
+      .meta {
+        display: flex;
+        align-items: center;
+      }
+      .horizontal,
+      .row {
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .horizontal {
+        min-height: 76px;
+      }
+      .brand {
+        gap: 10px;
+        font-size: 23px;
+        font-weight: 650;
+        letter-spacing: -1px;
+      }
+      .brand svg {
+        width: 32px;
+        height: 32px;
+      }
+      nav {
+        align-items: stretch;
+        align-self: stretch;
+        gap: 30px;
+        margin-right: auto;
+        margin-left: 46px;
+      }
+      nav a {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: 500;
+      }
+      nav a:hover,
+      nav a[aria-current] {
+        color: #fff;
+      }
+      nav a[aria-current]:after {
+        content: "";
+        height: 2px;
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: var(--violet);
+        box-shadow: 0 -2px 15px #b69cff80;
+      }
+      .tools {
+        gap: 24px;
+      }
+      .tools .btn {
+        padding: 8px 15px;
+      }
+      .status {
+        gap: 8px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .dot {
+        display: inline-block;
+        width: 7px;
+        height: 7px;
+        background: currentColor;
+        border-radius: 100%;
+        box-shadow: 0 0 10px currentColor;
+        flex: none;
+      }
+      .good {
+        color: var(--mint);
+      }
+      .warn {
+        color: var(--amber);
+      }
+      .bad {
+        color: var(--red);
+      }
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      main {
+        padding: 30px 0 0;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      dl,
+      dd,
+      pre {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(36px, 4.4vw, 61px);
+        letter-spacing: -0.042em;
+        line-height: 1.1;
+        font-weight: 600;
+      }
+      h2 {
+        font-size: 19px;
+        letter-spacing: -0.03em;
+        font-weight: 600;
+      }
+      h3 {
+        font-size: 15px;
+        letter-spacing: -0.01em;
+        font-weight: 550;
+      }
+      .hero {
+        background: linear-gradient(110deg, #151726, #101221 50%, #110f21);
+        border-radius: 22px;
+        border: 1px solid #34334e;
+        position: relative;
+        overflow: hidden;
+        isolation: isolate;
+      }
+      .hero:before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        background:
+          radial-gradient(ellipse 30% 80% at 76% 54%, #6938f139, transparent),
+          radial-gradient(ellipse 42% 80% at 85% 105%, #186eaf25, transparent),
+          radial-gradient(70% 90% at 0 0, #5b40ac28, transparent);
+      }
+      .hero canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+        pointer-events: none;
+      }
+      .copy {
+        padding: 42px 44px 44px;
+        width: max-content;
+        max-width: 100%;
+      }
+      .meta {
+        gap: 14px;
+        margin-bottom: 20px;
+      }
+      .meta .status {
+        padding: 4px 11px;
+        font-size: 12px;
+        line-height: 18px;
+        background: color-mix(in srgb, currentColor 10%, transparent);
+        border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+        border-radius: 20px;
+      }
+      .eyebrow {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        font-weight: 600;
+        color: #b4b6cd;
+      }
+      .desc {
+        color: #bec2d6;
+        margin: 13px 0 29px;
+        font-size: 16px;
+        display: flex;
+        gap: 13px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .desc i {
+        display: block;
+        background: #61667e;
+        width: 3px;
+        height: 3px;
+        border-radius: 50%;
+      }
+      .actions {
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .actions .btn {
+        padding: 11px 18px;
+      }
+      .iconbutton {
+        padding: 7px;
+        border-radius: 9px;
+        background: transparent;
+        color: #b1b6ca;
+        border: 1px solid transparent;
+      }
+      #motion {
+        position: absolute;
+        right: 18px;
+        bottom: 18px;
+        border-color: #ffffff26;
+        border-radius: 50%;
+        background: #11132899;
+      }
+      #motion:hover {
+        color: white;
+        background: #2a2b47;
+      }
+      .iconbutton svg {
+        width: 16px;
+        height: 16px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1.1fr 1fr;
+        gap: 20px;
+        margin-top: 20px;
+      }
+      .panel {
+        padding: 24px 26px;
+        background: linear-gradient(115deg, #131621, #10131c);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        min-width: 0;
+      }
+      .title {
+        gap: 11px;
+      }
+      .title svg {
+        width: 21px;
+        height: 21px;
+        color: var(--violet);
+      }
+      .fine,
+      small {
+        font-size: 13px;
+      }
+      .link {
+        color: #baa9ff;
+        font-weight: 500;
+        font-size: 13px;
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+        background: none;
+        padding: 0;
+        border: 0;
+      }
+      .link:hover {
+        color: #e7dcff;
+        background: none;
+      }
+      .link svg {
+        width: 15px;
+        height: 15px;
+      }
+      .metrics > .row:first-child {
+        margin-bottom: 22px;
+      }
+      .meterrow {
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+      }
+      .meterrow strong {
+        font-size: 16px;
+        letter-spacing: -0.025em;
+        font-variant-numeric: tabular-nums;
+      }
+      .meterrow small {
+        margin-left: 4px;
+        font-weight: 400;
+        letter-spacing: 0;
+      }
+      .meter {
+        width: 100%;
+        height: 10px;
+        margin: 11px 0;
+        border-radius: 3px;
+        background: #2b3041;
+        overflow: hidden;
+        mask-image: repeating-linear-gradient(
+          to right,
+          #000 0,
+          #000 calc(2% - 3px),
+          transparent calc(2% - 3px),
+          transparent 2%
+        );
+      }
+      .meter span {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: linear-gradient(90deg, #7a67ff, #ad8bff, #d6b4ff);
+        transition: width 0.5s;
+      }
+      .meter.mint span {
+        background: linear-gradient(90deg, #2c9ecd, #4de1cb, #7cefc1);
+      }
+      .footnote {
+        font-size: 13px;
+        color: var(--muted);
+        overflow-wrap: anywhere;
+      }
+      .divider {
+        height: 1px;
+        background: var(--line);
+        margin: 20px 0 17px;
+      }
+      .trust .row + .row {
+        border-top: 1px solid var(--line);
+      }
+      .trust .row {
+        min-height: 55px;
+      }
+      .trust {
+        margin: 12px 0 6px;
+      }
+      .trust .title {
+        gap: 12px;
+        font-weight: 500;
+      }
+      .trust svg {
+        width: 18px;
+        color: #a5adc5;
+      }
+      .trust .status {
+        font-size: 13px;
+        text-align: right;
+      }
+      .endpoint {
+        margin-top: 20px;
+        display: flex;
+        gap: 20px;
+        align-items: center;
+        justify-content: space-between;
+        padding-block: 21px;
+      }
+      .url {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        background: #0b0e16;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 5px 7px 5px 15px;
+        flex: 1;
+        max-width: 650px;
+        min-width: 0;
+      }
+      .url code {
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      code,
+      pre,
+      .mono {
+        font: 13px/1.6 var(--mono);
+        color: #d4d9ef;
+        overflow-wrap: anywhere;
+      }
+      footer {
+        padding: 20px 2px 36px;
+        color: #8890a9;
+        font-size: 12px;
+      }
+      section:not(#overview) > h1 {
+        font-size: 36px;
+        margin: 6px 0 10px;
+      }
+      .lede {
+        color: var(--muted);
+        font-size: 15px;
+        max-width: 740px;
+      }
+      .stack {
+        display: grid;
+        gap: 18px;
+        margin-top: 24px;
+      }
+      .stack .panel {
+        padding: 27px;
+      }
+      .stack .row,
+      .stack .actions {
+        flex-wrap: wrap;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: minmax(140px, 22%) 1fr;
+        gap: 12px 24px;
+        margin: 20px 0;
+        align-items: baseline;
+      }
+      dt {
+        color: var(--muted);
+      }
+      dd {
+        font: 13px/1.6 var(--mono);
+        overflow-wrap: anywhere;
+        min-width: 0;
+      }
+      .note {
+        margin: 18px 0 0;
+        line-height: 1.65;
+        color: #bfc3d6;
+      }
+      pre {
+        padding: 18px;
+        background: #090c13;
+        border-radius: 12px;
+        white-space: pre-wrap;
+        max-height: 450px;
+        overflow: auto;
+        margin-top: 14px;
+      }
+      .tabs {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 20px 0 0;
+      }
+      .tabs button {
+        font-size: 13px;
+        background: transparent;
+        border-color: transparent;
+        color: #afb4ca;
+        padding: 8px 12px;
+      }
+      .tabs button[aria-pressed="true"] {
+        background: #26233e;
+        border-color: #433b66;
+        color: #c9bdff;
+      }
+      textarea {
+        resize: vertical;
+        padding: 16px;
+        background: #0b0e16;
+        width: 100%;
+        border: 1px solid #343849;
+        border-radius: 12px;
+        color: inherit;
+        margin: 18px 0;
+        font-size: 16px;
+      }
+      details {
+        margin-top: 15px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--violet);
+      }
+      #answer {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.7;
+        margin-top: 16px;
+      }
+      #toast {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 12px 22px;
+        border-radius: 12px;
+        border: 1px solid #4b475f;
+        background: #282539;
+        box-shadow: 0 6px 32px #0008;
+        z-index: 2;
+        max-width: 95%;
+        text-align: center;
+      }
+      .alert {
+        padding: 14px 20px;
+        border: 1px solid #673b46;
+        border-radius: 12px;
+        margin-bottom: 16px;
+        overflow-wrap: anywhere;
+        color: #ffb8ba;
+        background: #321b24;
+      }
+      #weightsNote {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 970px) {
+        nav {
+          gap: 18px;
+          margin-left: 16px;
+        }
+        .tools {
+          gap: 16px;
+        }
+        .grid {
+          grid-template-columns: 1fr 1fr;
+          gap: 14px;
+        }
+        .panel {
+          padding: 20px;
+        }
+        .copy {
+          padding: 34px 30px;
+        }
+        .hero .btn {
+          font-size: 13px;
+          padding: 10px 13px;
+        }
+        .desc {
+          font-size: 14px;
+        }
+        .trust .title {
+          gap: 8px;
+        }
+        .endpoint {
+          gap: 16px;
+        }
+        .endpoint .title h2 {
+          font-size: 16px;
+        }
+      }
+      @media (max-width: 810px) {
+        .horizontal {
+          flex-wrap: wrap;
+          gap: 0;
+          padding-top: 14px;
+        }
+        nav {
+          order: 3;
+          width: 100%;
+          margin: 4px 0 0;
+          justify-content: space-between;
+          min-height: 49px;
+        }
+        .tools .btn {
+          font-size: 13px;
+          padding: 7px 12px;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+          gap: 16px;
+          margin-top: 16px;
+        }
+        .endpoint {
+          align-items: stretch;
+          flex-direction: column;
+          margin-top: 16px;
+        }
+        .url {
+          max-width: none;
+        }
+        main {
+          padding-top: 18px;
+        }
+        .stack .panel {
+          padding: 20px;
+        }
+        .hero .copy {
+          background: linear-gradient(90deg, #111323bb, transparent);
+        }
+        .meta {
+          gap: 9px;
+        }
+        .eyebrow {
+          font-size: 10px;
+        }
+        .desc {
+          gap: 10px;
+        }
+        .stack {
+          gap: 14px;
+        }
+        dl {
+          grid-template-columns: 1fr;
+          gap: 5px;
+        }
+        dd + dt {
+          margin-top: 10px;
+        }
+      }
+      @media (max-width: 640px) {
+        .wrap {
+          width: 92%;
+        }
+        .brand {
+          font-size: 20px;
+          gap: 7px;
+        }
+        .brand svg {
+          width: 28px;
+        }
+        .tools .status {
+          font-size: 12px;
+        }
+        .tools {
+          gap: 12px;
+        }
+        .hero {
+          display: flex;
+          align-items: flex-end;
+          padding-top: 178px;
+        }
+        .hero .copy {
+          width: 100%;
+          background: linear-gradient(0deg, #111321 44%, transparent);
+          padding: 18px 19px 22px;
+        }
+        .hero canvas {
+          height: 235px;
+        }
+        #motion {
+          top: 14px;
+          bottom: auto;
+          right: 14px;
+        }
+        .hero h1 {
+          font-size: clamp(29px, 8.2vw, 43px);
+        }
+        .meta {
+          margin-bottom: 12px;
+        }
+        .hero .actions {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+        }
+        .hero .btn {
+          padding: 10px 4px;
+          gap: 5px;
+          font-size: 13px;
+        }
+        .desc {
+          font-size: 13px;
+          margin: 10px 0 20px;
+          gap: 9px;
+        }
+        h2 {
+          font-size: 17px;
+        }
+        .panel {
+          padding: 20px 18px;
+        }
+        .title {
+          gap: 9px;
+        }
+        .trust .row {
+          gap: 9px;
+        }
+        .trust .status {
+          font-size: 12px;
+        }
+        footer.row {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .url {
+          gap: 0;
+          padding-left: 10px;
+        }
+        .url code {
+          font-size: 12px;
+        }
+        .stack .panel {
+          padding: 18px;
+        }
+        .tabs {
+          gap: 4px;
+        }
+        .tabs button {
+          padding: 7px;
+        }
+        .stack .actions > * {
+          font-size: 13px;
+          white-space: normal;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg aria-hidden="true" style="position: absolute; width: 0; height: 0">
+      <defs>
+        <linearGradient id="logo" x1="0" x2=".8" y1="0" y2="1">
+          <stop stop-color="#e6dcff" />
+          <stop offset="1" stop-color="#9064ff" />
+        </linearGradient>
+        <path id="arrow" d="M5 12h14m-6-6 6 6-6 6" />
+        <path id="up" d="M6 18 18 6M7 6h11v11" />
+        <path id="chev" d="m9 5 7 7-7 7" />
+        <path id="terminal" d="m4 5 7 7-7 7m9 0h7" />
+        <path
+          id="shield"
+          d="M12 2 3.7 5.4v5.2c0 5.6 3.4 9 8.3 11.4 4.9-2.4 8.3-5.8 8.3-11.4V5.4ZM8 12l2.6 2.6L16 9"
+        />
+        <path id="play" d="M5 4q0-1 1.3-.5l13 7.5q1.4 1 0 2l-13 7.5Q5 21 5 20Z" />
+        <path id="pause" d="M8 5v14M16 5v14" stroke-width="3" />
+        <path id="chatIcon" d="M5 4h14q2 0 2 2v10q0 2-2 2H9l-6 4V6q0-2 2-2Zm3 6h.1m3.9 0h.1m3.9 0h.1" />
+        <path
+          id="copy"
+          d="M10 8h9q2 0 2 2v9q0 2-2 2h-9q-2 0-2-2v-9q0-2 2-2ZM15 5V4q0-1-2-1H5q-2 0-2 2v8q0 2 2 2"
+        />
+        <path
+          id="cpu"
+          d="M7 5h10q2 0 2 2v10q0 2-2 2H7q-2 0-2-2V7q0-2 2-2Zm2 4h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"
+        />
+        <path id="lock" d="M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2Zm1 0V7a5 5 0 0 1 10 0v3m-5 4v3" />
+        <path id="activity" d="M2 12h5l3-9 4 18 3-9h5" />
+        <path id="box" d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 5v10M7.5 4.5l9 5" />
+        <path
+          id="key"
+          d="M11 14a6 6 0 1 1 2-8l8 0v4h-3v3h-4v-3h-1a6 6 0 0 1-2 4ZM7 9h.1"
+          transform="translate(0 3)"
+        />
+        <path id="down" d="M4 16v3q0 2 2 2h12q2 0 2-2v-3m-8-1V3m-5 7 5 5 5-5" />
+        <path
+          id="link"
+          d="M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2m2 5a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2"
+        />
+      </defs>
+    </svg>
+    <header>
+      <div class="wrap horizontal">
+        <a class="brand" href="#overview" aria-label="Atakit overview">
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              stroke="none"
+              fill="url(#logo)"
+              d="M1 28 15 3h6L7 28zm10 0 12-21 8 14h-7l-1-2-5 9zm11 0 3-5h6l-3 5z"
+            />
+          </svg>
+          Atakit
+        </a>
+        <nav aria-label="Dashboard">
+          <a href="#overview">Overview</a>
+          <a href="#attestation">Attestation</a>
+          <a href="#playground">Playground</a>
+        </nav>
+        <div class="tools">
+          <span class="status muted" id="live">
+            <i class="dot"></i>
+            <span>Connecting</span>
+          </span>
+          <a href="#connect" class="btn">
+            <svg viewBox="0 0 24 24"><use href="#terminal" /></svg>
+            Connect
+          </a>
+        </div>
       </div>
-      <div class="progress-wrap"><div id="m-bar" class="progress-bar"></div></div>
-      <div id="m-err" class="small" style="color:var(--err);margin-top:8px;"></div>
-    </section>
+    </header>
+    <main class="wrap">
+      <p class="alert" id="alert" role="alert" hidden></p>
+      <section id="overview">
+        <div class="hero">
+          <canvas aria-hidden="true"></canvas>
+          <button class="iconbutton" id="motion" aria-label="Pause animation">
+            <svg viewBox="0 0 24 24"><use href="#pause" /></svg>
+          </button>
+          <div class="copy">
+            <div class="meta">
+              <span id="state" class="status muted">
+                <i class="dot"></i>
+                <span>Starting</span>
+              </span>
+              <span class="eyebrow">Confidential inference</span>
+            </div>
+            <h1>Qwen4-35B-A3B</h1>
+            <p class="desc">
+              SGLang
+              <i></i>
+              FP8 precision
+              <i></i>
+              AMD SEV
+            </p>
+            <div class="actions">
+              <a class="btn primary" href="#playground">
+                <svg viewBox="0 0 24 24"><use href="#chatIcon" /></svg>
+                Playground
+              </a>
+              <a class="btn" href="#attestation">
+                <svg viewBox="0 0 24 24"><use href="#shield" /></svg>
+                Attestation
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="grid">
+          <article class="panel metrics">
+            <div class="row">
+              <h2 class="title">
+                <svg viewBox="0 0 24 24"><use href="#cpu" /></svg>
+                Compute
+              </h2>
+              <small id="uptime"></small>
+            </div>
+            <div class="row meterrow">
+              <h3>GPU memory</h3>
+              <strong id="memory">—</strong>
+            </div>
+            <div class="meter"><span id="gpuMeter"></span></div>
+            <p class="footnote" id="gpu">Waiting for GPU data</p>
+            <div class="divider"></div>
+            <div class="row meterrow">
+              <h3 id="weightsLabel">Model weights</h3>
+              <strong id="weights">—</strong>
+            </div>
+            <div class="meter mint"><span id="fileMeter"></span></div>
+            <div class="row">
+              <p class="footnote" id="weightsNote"></p>
+              <a class="link" href="#model">
+                Details
+                <svg viewBox="0 0 24 24"><use href="#chev" /></svg>
+              </a>
+            </div>
+          </article>
+          <article class="panel">
+            <div class="row">
+              <h2 class="title">
+                <svg viewBox="0 0 24 24"><use href="#shield" /></svg>
+                Session
+              </h2>
+              <a href="#attestation" class="link">
+                View evidence
+                <svg viewBox="0 0 24 24"><use href="#arrow" /></svg>
+              </a>
+            </div>
+            <div class="trust">
+              <div class="row">
+                <span class="title">
+                  <svg viewBox="0 0 24 24"><use href="#activity" /></svg>
+                  Atakit Portal
+                </span>
+                <span id="portal" class="status muted">
+                  <i class="dot"></i>
+                  <span>Checking</span>
+                </span>
+              </div>
+              <div class="row">
+                <span class="title">
+                  <svg viewBox="0 0 24 24"><use href="#lock" /></svg>
+                  TLS certificate
+                </span>
+                <span id="tls" class="status muted">
+                  <i class="dot"></i>
+                  <span>Checking</span>
+                </span>
+              </div>
+              <div class="row">
+                <span class="title">
+                  <svg viewBox="0 0 24 24"><use href="#cpu" /></svg>
+                  GPU evidence
+                </span>
+                <span id="evidence" class="status muted">
+                  <i class="dot"></i>
+                  <span>Checking</span>
+                </span>
+              </div>
+            </div>
+            <div class="row footnote">
+              <span>Session ID</span>
+              <button class="link" id="sessionCopy" disabled>
+                <span>—</span>
+                <svg viewBox="0 0 24 24"><use href="#copy" /></svg>
+              </button>
+            </div>
+          </article>
+        </div>
+        <div class="panel endpoint">
+          <h2 class="title">
+            <svg viewBox="0 0 24 24"><use href="#link" /></svg>
+            API endpoint
+          </h2>
+          <div class="url">
+            <code id="endpoint">—</code>
+            <button class="iconbutton" id="copyEndpoint" aria-label="Copy API endpoint" disabled>
+              <svg viewBox="0 0 24 24"><use href="#copy" /></svg>
+            </button>
+          </div>
+          <a class="link" href="#connect">
+            Client setup
+            <svg viewBox="0 0 24 24"><use href="#arrow" /></svg>
+          </a>
+        </div>
+      </section>
 
-    <section class="card">
-      <h2>
-        <span>Self-Signed Endpoint TLS Certificate</span>
-        <span id="tls-bound-label" class="small"></span>
-      </h2>
-      <div class="kv">
-        <div class="k">Cert SHA-256 (DER)</div><div class="v" id="t-sha">—</div>
-        <div class="k">SPKI SHA-256</div><div class="v" id="t-spki">—</div>
-        <div class="k">SAN IPs / DNS</div><div class="v" id="t-san">—</div>
-        <div class="k">Valid Window</div><div class="v" id="t-valid">—</div>
-        <div class="k">Bound Session ID</div><div class="v" id="t-sid">—</div>
-        <div class="k">Portal Signature</div><div class="v" id="t-sig">—</div>
-      </div>
-      <div class="btn-row">
-        <a class="btn primary" href="/v1/attestation/tls-cert.pem" download="sglang-qwen4-35b-a3b-cvm.crt">Download server.crt</a>
-        <a class="btn" href="/v1/attestation/tls-binding.json" target="_blank">View TLS Binding JSON</a>
-        <button id="btn-copy-pem" type="button">Copy PEM</button>
-      </div>
-    </section>
-  </div>
+      <section id="attestation" hidden>
+        <h1>Attestation</h1>
+        <p class="lede">
+          These details come from the VM.
+          <a class="link" href="#connect">Verify the session and GPU independently</a>
+          before sending private data.
+        </p>
+        <div class="stack">
+          <article class="panel">
+            <div class="row">
+              <h2 class="title">
+                <svg viewBox="0 0 24 24"><use href="#shield" /></svg>
+                VM &amp; GPU evidence
+              </h2>
+              <button id="refreshEvidence" class="primary">Refresh evidence</button>
+            </div>
+            <p class="note" id="evTime" role="status"></p>
+            <dl id="evDetails"></dl>
+            <button id="download" disabled>
+              <svg viewBox="0 0 24 24"><use href="#down" /></svg>
+              Download evidence
+            </button>
+            <details id="preview" hidden>
+              <summary>Verifier preview from the VM</summary>
+              <pre id="previewBody"></pre>
+            </details>
+          </article>
+          <article class="panel">
+            <h2 class="title">
+              <svg viewBox="0 0 24 24"><use href="#lock" /></svg>
+              Self-signed TLS certificate
+            </h2>
+            <dl id="tlsDetails"></dl>
+            <div class="actions">
+              <a class="btn" href="/v1/attestation/tls-cert.pem" download="server.crt">
+                Download certificate
+              </a>
+              <button id="pem">Copy PEM</button>
+              <a class="btn" href="/v1/attestation/tls-binding.json" target="_blank" rel="noopener">
+                View TLS binding
+                <svg viewBox="0 0 24 24"><use href="#up" /></svg>
+              </a>
+            </div>
+          </article>
+          <article class="panel" id="model">
+            <h2 class="title">
+              <svg viewBox="0 0 24 24"><use href="#box" /></svg>
+              Model integrity
+            </h2>
+            <dl id="modelDetails"></dl>
+          </article>
+        </div>
+      </section>
+      <section id="connect" hidden>
+        <h1>Connect a client</h1>
+        <p class="lede">
+          Start from the Qwen4 example directory. Use your own trusted publisher keys and signed packs. Check
+          the session first, then use the verified certificate with your client.
+        </p>
+        <div class="stack">
+          <article class="panel">
+            <div class="row">
+              <h2 class="title">
+                <svg viewBox="0 0 24 24"><use href="#terminal" /></svg>
+                Client setup
+              </h2>
+              <button id="copyCode" disabled>Copy code</button>
+            </div>
+            <div class="tabs" id="tabs">
+              <button data-tab="verify" aria-pressed="true">Verify &amp; pin</button>
+              <button data-tab="curl">curl / dsh</button>
+              <button data-tab="python">Python</button>
+              <button data-tab="webui">Open WebUI</button>
+              <button data-tab="daemon">atakit-verifierd</button>
+            </div>
+            <pre id="snippet">Waiting for endpoint…</pre>
+            <p class="note" id="clientHelp"></p>
+          </article>
+        </div>
+      </section>
+      <section id="playground" hidden>
+        <h1>Playground</h1>
+        <p class="lede">
+          Try a single prompt and inspect its signed receipt.
+          <a class="link" href="#connect">Verify the endpoint</a>
+          before use.
+        </p>
+        <div class="stack">
+          <article class="panel">
+            <div class="row">
+              <h2 class="title">
+                <svg viewBox="0 0 24 24"><use href="#chatIcon" /></svg>
+                Qwen4-35B-A3B
+              </h2>
+              <small id="channel"></small>
+            </div>
+            <p id="chatNote" class="note"></p>
+            <a href="#connect" class="link" id="secureLink" hidden>
+              Open HTTPS playground
+              <svg viewBox="0 0 24 24"><use href="#up" /></svg>
+            </a>
+            <form id="chat">
+              <textarea
+                id="prompt"
+                rows="4"
+                aria-label="Prompt"
+                placeholder="Ask Qwen4 a question…"
+                disabled
+                required
+              ></textarea>
+              <div class="row">
+                <small>Ctrl / ⌘ + Enter to send</small>
+                <button id="send" class="primary" disabled>
+                  Send prompt
+                  <svg viewBox="0 0 24 24"><use href="#arrow" /></svg>
+                </button>
+              </div>
+            </form>
+          </article>
+          <article class="panel" aria-live="polite" id="output" hidden>
+            <h2>Response</h2>
+            <p id="answer"></p>
+            <details id="receipt" hidden>
+              <summary>View signed receipt</summary>
+              <pre id="receiptBody"></pre>
+            </details>
+            <p id="receiptNote" class="note"></p>
+          </article>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap row">
+      <span>Atakit &nbsp; / &nbsp; Confidential inference</span>
+      <span id="updated">Waiting for runtime</span>
+    </footer>
+    <div id="toast" role="status" hidden></div>
+    <script>
+      // A decorative knot of light. Only the meters below it represent telemetry.
+      function drawOrbit() {
+        const canvas = document.querySelector("canvas");
+        const ctx = canvas.getContext("2d");
+        const hero = canvas.parentElement;
+        const motion = document.getElementById("motion");
+        const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+        const { sin, cos, PI } = Math,
+          tau = 2 * PI;
+        let W,
+          H,
+          dpr,
+          visible = false,
+          paused = reduce.matches,
+          elapsed = 0,
+          prev = 0,
+          frame = 0;
+        // Precompute a surface of fine threads, with more light on grazing angles.
+        const layers = [];
+        for (let j = 0; j < 66; j++) {
+          const v = (j / 66) * tau,
+            thread = [];
+          for (let i = 0; i <= 300; i++) {
+            const u = (i / 300) * tau,
+              twist = v + 2 * u;
+            const r = 1.12 + 0.29 * cos(3 * u) + 0.33 * cos(twist);
+            const x = r * cos(2 * u),
+              y = r * sin(2 * u),
+              z = 0.62 * sin(3 * u) + 0.34 * sin(twist);
+            thread.push([x, y, z]);
+          }
+          layers.push(thread);
+        }
+        let seed = 1761;
+        function random() {
+          seed = (seed * 16807) % 2147483647;
+          return seed / 2147483647;
+        }
+        const stars = Array.from({ length: 470 }, () => [random(), random(), random(), random() * tau]);
+        function draw(t) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, W, H);
+          const small = matchMedia("(max-width:640px)").matches;
+          const cx = W * (small ? 0.5 : 0.755),
+            cy = H * (small ? 0.45 : 0.495);
+          const scale = Math.min(W * (small ? 0.235 : 0.121), H * (small ? 0.264 : 0.288));
+          ctx.globalCompositeOperation = "lighter";
+          for (const [x, y, m, a] of stars) {
+            const px = W * x,
+              py = y * H;
+            const opacity =
+              (0.4 + 0.2 * sin(t * 1.6 + a)) * m * Math.min(1, small ? 1 : Math.max(0, x * 3 - 1.1));
+            ctx.fillStyle = "rgba(175,196,255," + opacity + ")";
+            const s = 0.45 + m * 1.15;
+            ctx.fillRect(px, py, s, s);
+            if (m > 0.975) {
+              ctx.fillRect(px - 2, py + 0.5, 6, 0.6);
+              ctx.fillRect(px + 0.5, py - 2, 0.6, 6);
+            }
+          }
+          ctx.translate(cx, cy);
+          // Long, faint orbital paths around the brighter central sculpture.
+          ctx.save();
+          ctx.rotate(-0.26);
+          for (let i = 0; i < 6; i++) {
+            const rx = scale * (2.14 + i * 0.36),
+              ry = scale * (0.58 + i * 0.133);
+            ctx.beginPath();
+            ctx.ellipse(0, 0, rx, ry, 0, 0, tau);
+            ctx.strokeStyle = "rgba(142,147,255," + (i % 2 ? 0.075 : 0.18) + ")";
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+            const angle = i * 1.37 + t * 0.12 * (i % 2 ? 1 : -1);
+            const x = rx * cos(angle),
+              y = ry * sin(angle);
+            const glow = ctx.createRadialGradient(x, y, 0, x, y, 10);
+            glow.addColorStop(0, "#b6cfff");
+            glow.addColorStop(0.2, "#9397ff99");
+            glow.addColorStop(1, "#826fff00");
+            ctx.fillStyle = glow;
+            ctx.fillRect(x - 10, y - 10, 20, 20);
+          }
+          ctx.restore();
+          const g = ctx.createLinearGradient(-scale * 1.8, -scale, scale * 1.8, scale);
+          ["#514dff", "#b692ff", "#7940ff", "#8664ff", "#437eff", "#42dbff"].forEach((color, i) =>
+            g.addColorStop(i / 5, color),
+          );
+          ctx.strokeStyle = g;
+          ctx.fillStyle = g;
+          const a = 0.85 + 0.18 * sin(t * 0.31),
+            b = -0.43 + 0.23 * sin(t * 0.24),
+            c = -0.42 + 0.12 * cos(t * 0.38);
+          const ca = cos(a),
+            sa = sin(a),
+            cb = cos(b),
+            sb = sin(b),
+            cc = cos(c),
+            sc = sin(c);
+          for (let j = 0; j < layers.length; j++) {
+            const line = layers[j];
+            const light = 0.5 + 0.5 * cos(j * 0.32 - t * 1.4);
+            ctx.beginPath();
+            for (let i = 0; i < line.length; i++) {
+              const [x, y, z] = line[i];
+              const y1 = y * ca - z * sa,
+                z1 = y * sa + z * ca,
+                x1 = x * cb - z1 * sb;
+              const d = x * sb + z1 * cb;
+              const X = (x1 * cc - y1 * sc) * scale * 1.26,
+                Y = (y1 * cc + x1 * sc) * scale * 0.94;
+              ctx.lineTo(X, Y);
+              if (i % 2 === 0) {
+                const radius = (0.8 + light * 0.5 + d * 0.22) * Math.min(1.25, scale / 75);
+                ctx.globalAlpha = 0.25 + 0.17 * light + 0.1 * d;
+                ctx.fillRect(X, Y, radius, radius);
+              }
+            }
+            ctx.lineWidth = 0.68;
+            ctx.globalAlpha = 0.18 + 0.16 * light;
+            ctx.stroke();
+            if (j % 6 === 0) {
+              ctx.lineWidth = 6;
+              ctx.globalAlpha = 0.026;
+              ctx.stroke();
+            }
+          }
+          ctx.globalAlpha = 1;
+        }
+        function tick(now) {
+          if (now - prev > 40) {
+            elapsed += Math.min(now - prev, 65) * 0.001;
+            prev = now;
+            draw(elapsed);
+          }
+          frame = requestAnimationFrame(tick);
+        }
+        function sync() {
+          cancelAnimationFrame(frame);
+          motion.setAttribute("aria-label", paused ? "Play animation" : "Pause animation");
+          motion.querySelector("use").setAttribute("href", paused ? "#play" : "#pause");
+          if (!visible || document.hidden || !canvas.clientWidth) return;
+          W = canvas.clientWidth;
+          H = canvas.clientHeight;
+          dpr = Math.min(2, devicePixelRatio || 1);
+          canvas.width = W * dpr;
+          canvas.height = H * dpr;
+          draw(elapsed);
+          if (!paused) frame = requestAnimationFrame(tick);
+        }
+        motion.onclick = () => {
+          paused = !paused;
+          sync();
+        };
+        reduce.onchange = () => {
+          paused = reduce.matches;
+          sync();
+        };
+        new ResizeObserver(sync).observe(canvas);
+        new IntersectionObserver(([entry]) => {
+          visible = entry.isIntersecting;
+          sync();
+        }).observe(hero);
+        document.addEventListener("visibilitychange", sync);
+      }
 
-  <section class="card">
-    <h2>
-      <span>CVM + GPU Attestation Results</span>
-      <button id="btn-fetch-evidence" class="primary" type="button">Fetch Fresh Evidence (Random Nonce)</button>
-    </h2>
-    <div class="notice">
-      <strong>Zero-Trust Rule:</strong> Never rely solely on a CVM reporting its own health. Verify this CVM's AMD SEV + NVIDIA Blackwell SPDM 1.1 attestation independently from your own machine using <code>atakit cloud verify-session --require-gpu</code>, <code>atakit-verifierd</code>, or <code>client/verify_endpoint.py</code>, then pin the verified <code>server.crt</code> below.
-    </div>
-    <div class="kv">
-      <div class="k">Attestation Mode</div><div class="v" id="a-mode">—</div>
-      <div class="k">Session ID</div><div class="v" id="a-sid">—</div>
-      <div class="k">Session Public Key</div><div class="v" id="a-pub">—</div>
-      <div class="k">Workload ID</div><div class="v" id="a-wid">—</div>
-      <div class="k">Base Image ID</div><div class="v" id="a-bid">—</div>
-      <div class="k">GPU Evidence Kind</div><div class="v" id="a-gpu">—</div>
-      <div class="k">Challenge Nonce</div><div class="v" id="a-chal">—</div>
-    </div>
-    <div id="a-verifierd" style="margin-top:10px;"></div>
-    <div class="btn-row">
-      <button id="btn-dl-evidence" type="button" disabled>Download evidence-bundle.json</button>
-    </div>
-    <pre id="a-cli">Loading independent client verification commands…</pre>
-  </section>
+      const $ = (id) => document.getElementById(id);
+      const secure = location.protocol === "https:";
+      const gib = (bytes) => (bytes / 1073741824).toFixed(2) + " GiB";
+      const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+      const nonce = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+      const idString = (x) => (Array.isArray(x) ? "0x" + hex(x) : x);
+      const formatTime = (s) => new Date(s * 1000).toLocaleTimeString();
+      let info,
+        evidence,
+        active = "verify",
+        pending = false,
+        fetching = false,
+        toastTimer;
+      function route() {
+        const page = location.hash.slice(1);
+        const selected =
+          page === "model"
+            ? "attestation"
+            : ["attestation", "playground", "connect"].includes(page)
+              ? page
+              : "overview";
+        document.querySelectorAll("main>section").forEach((s) => (s.hidden = s.id !== selected));
+        document.querySelectorAll("header a").forEach((a) => {
+          if (a.hash === "#" + selected) a.setAttribute("aria-current", "page");
+          else a.removeAttribute("aria-current");
+        });
+        if (page === "model") $("model").scrollIntoView();
+        else window.scrollTo(0, 0);
+      }
+      window.addEventListener("hashchange", route);
+      function notify(message) {
+        clearTimeout(toastTimer);
+        $("toast").textContent = message;
+        $("toast").hidden = false;
+        toastTimer = setTimeout(() => ($("toast").hidden = true), 2600);
+      }
+      async function copy(text) {
+        if (!text) return;
+        try {
+          if (navigator.clipboard) await navigator.clipboard.writeText(text);
+          else {
+            const temp = document.createElement("textarea");
+            temp.value = text;
+            temp.style.position = "fixed";
+            temp.style.top = "-400px";
+            document.body.append(temp);
+            try {
+              temp.select();
+              if (!document.execCommand("copy")) throw Error();
+            } finally {
+              temp.remove();
+            }
+          }
+          notify("Copied to clipboard");
+        } catch {
+          notify("Copy unavailable. Select the text and copy manually.");
+        }
+      }
+      function setStatus(id, label, tone) {
+        $(id).className = "status " + tone;
+        $(id).lastElementChild.textContent = label;
+      }
+      function details(id, values) {
+        const list = $(id);
+        if (list.children.length !== Object.keys(values).length * 2) list.replaceChildren();
+        Object.entries(values).forEach(([label, value], i) => {
+          if (!list.children[2 * i]) list.append(document.createElement("dt"), document.createElement("dd"));
+          const dt = list.children[2 * i],
+            dd = list.children[2 * i + 1];
+          if (dt.textContent !== label) dt.textContent = label;
+          const text = String(value ?? "—");
+          if (dd.textContent !== text) dd.textContent = text;
+        });
+      }
+      function meter(id, n, d) {
+        $(id).style.width = (d ? Math.min(100, Math.max(0, (100 * n) / d)) : 0) + "%";
+      }
+      function metric(id, value, suffix) {
+        const unit = document.createElement("small");
+        unit.textContent = suffix;
+        $(id).replaceChildren(String(value), unit);
+      }
+      async function request(path, options = {}, timeout = 15000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeout);
+        try {
+          const res = await fetch(path, { cache: "no-store", ...options, signal: controller.signal });
+          const data = await res.json();
+          if (!res.ok) throw Error(data.error?.message || data.error || "HTTP " + res.status);
+          return { data, headers: res.headers };
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+      function session() {
+        return info?.tls.binding_signature?.session_id;
+      }
+      function updateClock() {
+        const started = info?.model.runtime?.started_at_unix;
+        if (!started) {
+          $("uptime").textContent = "";
+          return;
+        }
+        const s = Math.max(0, Math.floor(Date.now() / 1000 - started));
+        $("uptime").textContent =
+          "Uptime  " +
+          [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+            .map((x) => String(x).padStart(2, "0"))
+            .join(":");
+      }
+      function render() {
+        const m = info.model,
+          rt = m.runtime || {},
+          t = info.tls,
+          g = rt.gpu || {},
+          sig = t.binding_signature;
+        const phase = {
+          initializing: "Initializing",
+          downloading: "Preparing weights",
+          verifying: "Checking files",
+          installing_runtime: "Installing",
+          loading_gpu: "Loading GPU",
+          error: "Model error",
+          unreachable: "Unavailable",
+          ready: "Waiting for model",
+        };
+        setStatus("live", "Live", "good");
+        setStatus(
+          "state",
+          rt.sglang_ready ? "Model ready" : phase[rt.phase] || "Starting",
+          rt.sglang_ready ? "good" : rt.error ? "bad" : "warn",
+        );
+        setStatus(
+          "portal",
+          info.portal.reachable ? "Connected" : "Unreachable",
+          info.portal.reachable ? "good" : "bad",
+        );
+        setStatus(
+          "tls",
+          t.bound_to_session ? "Bound to session" : "Pending",
+          t.bound_to_session ? "good" : "warn",
+        );
+        $("alert").hidden = !rt.error;
+        $("alert").textContent = rt.error ? "Worker status — " + rt.error : "";
+        const sid = session();
+        $("sessionCopy").disabled = !sid;
+        $("sessionCopy").firstElementChild.textContent = sid
+          ? sid.slice(0, 10) + "…" + sid.slice(-8)
+          : "Pending";
+        $("sessionCopy").title = sid ? "Copy session ID" : "";
+        $("updated").textContent = "Updated " + new Date().toLocaleTimeString() + "  ·  Every 5s";
+        updateClock();
+        if (g.memory_total_mib && Number.isFinite(g.memory_used_mib)) {
+          metric(
+            "memory",
+            (g.memory_used_mib / 1024).toFixed(1),
+            " / " + (g.memory_total_mib / 1024).toFixed(1) + " GiB",
+          );
+        } else $("memory").textContent = "Unavailable";
+        meter("gpuMeter", g.memory_used_mib || 0, g.memory_total_mib);
+        $("gpu").textContent = g.name || "Waiting for GPU data";
+        const preparing = rt.phase === "downloading";
+        $("weightsLabel").textContent = preparing ? "Preparing weights" : "Model weights";
+        if (preparing) metric("weights", Math.floor((100 * (rt.downloaded_bytes || 0)) / m.total_bytes), "%");
+        else metric("weights", rt.verified_files ?? "—", " / " + m.file_count + " files");
+        meter("fileMeter", preparing ? rt.downloaded_bytes || 0 : rt.verified_bytes || 0, m.total_bytes);
+        $("weightsNote").textContent = preparing
+          ? gib(rt.downloaded_bytes || 0) + " of " + gib(m.total_bytes)
+          : gib(rt.verified_bytes || 0) + " checked · SHA-256";
+        $("endpoint").textContent = info.endpoint.openai_base_url;
+        $("copyEndpoint").disabled = false;
+        details("modelDetails", {
+          "Model ID": m.id,
+          Precision: m.precision,
+          GPU: g.name,
+          "NVIDIA driver": g.driver_version,
+          "Model revision": m.hf_revision,
+          "Manifest SHA-256": m.weights_manifest_sha256,
+          "Verified files": (rt.verified_files ?? "—") + " / " + m.file_count,
+          "Weight size": gib(m.total_bytes),
+          "Runtime phase": rt.phase,
+        });
+        details("tlsDetails", {
+          "Session ID": sid,
+          "Session public key": sig?.session_pubkey?.key,
+          "Certificate SHA-256": t.cert_sha256,
+          "Public key SHA-256": t.spki_sha256,
+          Hosts: [...(t.san_ips || []), ...(t.san_dns || [])].join(", "),
+          "Valid from": t.not_before,
+          "Valid until": t.not_after,
+          "Portal signature": sig?.signature || t.binding_error,
+        });
+        renderCode();
+        chatState();
+      }
+      function clearEvidence() {
+        evidence = null;
+        $("download").disabled = true;
+        $("evDetails").replaceChildren();
+        $("preview").hidden = true;
+        $("previewBody").textContent = "";
+        $("evTime").textContent = "";
+        setStatus("evidence", "Pending", "warn");
+      }
+      async function collect() {
+        if (fetching || !info) return;
+        fetching = true;
+        const sid = session(),
+          challenge = nonce(32);
+        clearEvidence();
+        $("refreshEvidence").disabled = true;
+        $("evTime").textContent = "Requesting a fresh hardware report…";
+        setStatus("evidence", "Collecting", "muted");
+        try {
+          const { data } = await request("/v1/attestation/evidence?challenge=" + challenge, {}, 75000);
+          const summary = data.summary,
+            gpu = summary.gpu_attestation,
+            evSid = idString(summary.session_id);
+          if (data.challenge !== challenge) throw Error("Unexpected challenge");
+          if (!info || session() !== sid || (evSid && sid && evSid.toLowerCase() !== sid.toLowerCase()))
+            throw Error("Session changed. Refresh evidence.");
+          evidence = data;
+          $("download").disabled = false;
+          setStatus(
+            "evidence",
+            gpu?.report_b64_len ? "Collected" : "Missing",
+            gpu?.report_b64_len ? "good" : "warn",
+          );
+          $("evTime").textContent =
+            "Collected " + formatTime(data.collected_at_unix) + ". Verify this evidence on your own machine.";
+          details("evDetails", {
+            "Attestation mode": summary.attestation_mode,
+            "Bundle format": summary.bundle_format,
+            "GPU report": gpu?.kind || "None",
+            "Session ID": evSid,
+            "Workload ID": idString(summary.workload_id),
+            "Base image ID": idString(summary.base_image_id),
+            Challenge: "0x" + data.challenge,
+          });
+          if (data.verifierd_preview) {
+            $("preview").hidden = false;
+            $("previewBody").textContent = JSON.stringify(data.verifierd_preview, null, 2);
+          }
+        } catch (e) {
+          setStatus("evidence", "Unavailable", "warn");
+          $("evTime").textContent = e.message;
+        } finally {
+          fetching = false;
+          $("refreshEvidence").disabled = !info;
+          if (info && session() !== sid) collect();
+        }
+      }
+      async function refresh() {
+        try {
+          const { data } = await request("/v1/attestation/info");
+          const changed = !info || session() !== data.tls.binding_signature?.session_id;
+          info = data;
+          render();
+          if (changed) {
+            clearEvidence();
+            $("output").hidden = true;
+            collect();
+          }
+        } catch (e) {
+          info = null;
+          clearEvidence();
+          chatState();
+          setStatus("live", "Offline", "bad");
+          for (const id of ["state", "portal", "tls", "evidence"]) setStatus(id, "Unknown", "muted");
+          $("alert").textContent = "Connection lost. Last readings may be stale. Retrying in 5 seconds.";
+          $("alert").hidden = false;
+          $("sessionCopy").disabled = $("refreshEvidence").disabled = true;
+          $("sessionCopy").firstElementChild.textContent = "—";
+          $("tlsDetails").replaceChildren();
+          $("modelDetails").replaceChildren();
+          $("updated").textContent = "Waiting to reconnect";
+        } finally {
+          setTimeout(refresh, 5000);
+        }
+      }
+      $("refreshEvidence").onclick = collect;
+      $("download").onclick = () => {
+        if (!evidence) return;
+        const link = document.createElement("a");
+        link.download = "evidence-bundle.json";
+        link.href = URL.createObjectURL(
+          new Blob([JSON.stringify(evidence.evidence_bundle, null, 2)], { type: "application/json" }),
+        );
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      };
+      $("pem").onclick = async () => {
+        try {
+          const res = await fetch("/v1/attestation/tls-cert.pem", { cache: "no-store" });
+          if (!res.ok) throw Error();
+          await copy(await res.text());
+        } catch {
+          notify("Certificate unavailable");
+        }
+      };
+      $("sessionCopy").onclick = () => copy(session());
+      $("copyEndpoint").onclick = () => copy($("endpoint").textContent);
+      function renderCode() {
+        if (!info) return;
+        const base = "https://" + location.hostname + ":" + Number(info.endpoint.https_port);
+        const model = "Qwen/Qwen4-35B-A3B-FP8";
+        const scripts = {
+          verify: [
+            "# Run from the Qwen4 example on the deployment machine.",
+            'atakit cloud verify-session "$INSTANCE" --target "$TARGET" --no-chain \\',
+            '  --workload-trust-pack ./workload.atatp --workload-publisher-key "$WORKLOAD_PUBLISHER_KEY" \\',
+            '  --collateral-trust-pack ./collateral.atatp --collateral-publisher-key "$COLLATERAL_PUBLISHER_KEY" \\',
+            "  --require-gpu --report ./report.json && \\",
+            "python3 client/verify_endpoint.py --host " + location.hostname + " \\",
+            "  --report ./report.json --out ./server.crt",
+          ],
+          curl: [
+            'export OPENAI_BASE_URL="' + base + '/v1"',
+            'export SSL_CERT_FILE="$PWD/server.crt"',
+            'export REQUESTS_CA_BUNDLE="$PWD/server.crt"',
+            'export OPENAI_API_KEY="atakit-cvm"',
+            "",
+            'curl --cacert ./server.crt "$OPENAI_BASE_URL/chat/completions" \\',
+            '  -H "Content-Type: application/json" \\',
+            '  -d \'{"model":"' +
+              model +
+              '","messages":[{"role":"user","content":"Hello!"}],"max_tokens":256}\'',
+          ],
+          python: [
+            "import ssl, httpx",
+            "from openai import OpenAI",
+            "",
+            "client = OpenAI(",
+            '    base_url="' + base + '/v1",',
+            '    api_key="atakit-cvm",',
+            '    http_client=httpx.Client(verify=ssl.create_default_context(cafile="./server.crt")),',
+            ")",
+            "result = client.chat.completions.create(",
+            '    model="' + model + '",',
+            '    messages=[{"role": "user", "content": "Hello!"}],',
+            ")",
+            "print(result.choices[0].message.content)",
+          ],
+          webui: [
+            "docker run -d -p 127.0.0.1:3000:8080 \\",
+            '  -v "$PWD/server.crt:/etc/ssl/certs/atakit.crt:ro" \\',
+            '  -e OPENAI_API_BASE_URL="' + base + '/v1" \\',
+            '  -e OPENAI_API_KEY="atakit-cvm" \\',
+            "  -e SSL_CERT_FILE=/etc/ssl/certs/atakit.crt \\",
+            "  -e REQUESTS_CA_BUNDLE=/etc/ssl/certs/atakit.crt \\",
+            "  ghcr.io/open-webui/open-webui:main",
+          ],
+          daemon: [
+            "# Use a local verifier configured with trusted policies.",
+            "python3 client/verify_endpoint.py --host " + location.hostname + " \\",
+            "  --verifierd http://127.0.0.1:19372 \\",
+            '  --base-image "$BASE_IMAGE_REF" --workload "$WORKLOAD_REF" --out ./server.crt',
+          ],
+        };
+        const text = scripts[active].join("\n");
+        if ($("snippet").textContent !== text) $("snippet").textContent = text;
+        $("copyCode").disabled = false;
+        $("clientHelp").textContent =
+          active === "verify"
+            ? "Set INSTANCE and TARGET to the saved deployment names. Supply both signed packs and the publisher keys you trust. Repeat after a restart."
+            : active === "daemon"
+              ? "Use the fully qualified image and workload references you trust. Run the local verifier first."
+              : "Run Verify & pin first. The example API key is a placeholder. This gateway does not authenticate callers.";
+      }
+      $("tabs").onclick = (e) => {
+        if (!e.target.dataset.tab) return;
+        active = e.target.dataset.tab;
+        for (const button of $("tabs").children) button.setAttribute("aria-pressed", button === e.target);
+        renderCode();
+      };
+      $("copyCode").onclick = () => copy($("snippet").textContent);
 
-  <section class="card">
-    <h2>Connect Your Own Client (OpenWebUI / dsh / curl / Python OpenAI SDK)</h2>
-    <div class="tabs">
-      <button class="tab active" data-tab="openwebui" type="button">OpenWebUI</button>
-      <button class="tab" data-tab="dsh" type="button">dsh / curl</button>
-      <button class="tab" data-tab="python" type="button">Python OpenAI SDK</button>
-      <button class="tab" data-tab="verify" type="button">Verify + Pin Script</button>
-    </div>
-    <pre id="client-snippet">Loading snippets…</pre>
-  </section>
-
-  <section class="card">
-    <h2>Quick Verified Inference Test (HTTPS only)</h2>
-    <div class="small" id="chat-note">Send a prompt through this HTTPS endpoint and inspect the Portal-signed inference receipt.</div>
-    <div class="chat-row">
-      <input id="chat-input" type="text" placeholder="Ask Qwen4-35B-A3B something…" value="In one sentence, confirm you are running." />
-      <button id="btn-send" class="primary" type="button">Send</button>
-    </div>
-    <pre id="chat-output" style="display:none;"></pre>
-  </section>
-</div>
-
-<script>
-let currentInfo = null;
-let currentCertPem = "";
-let lastEvidence = null;
-let activeTab = "openwebui";
-
-function fmtGiB(bytes) {
-  return (bytes / (1024 ** 3)).toFixed(2) + " GiB";
-}
-
-function setBadge(id, cls, text) {
-  const el = document.getElementById(id);
-  el.className = "badge " + cls;
-  el.textContent = text;
-}
-
-function renderClientSnippet() {
-  if (!currentInfo) return;
-  const ep = currentInfo.endpoint;
-  const host = ep.public_ip || window.location.hostname || "CVM_HOST";
-  const httpsBase = `https://${host}:${ep.https_port}`;
-  const model = currentInfo.model.served_model_name;
-  const certSha = currentInfo.tls.cert_sha256;
-  const snippets = {
-    openwebui: `# 1. Verify CVM + GPU attestation & save verified server.crt first:
-python3 client/verify_endpoint.py --host ${host} --out ./server.crt
-
-# 2. Launch OpenWebUI pinned to the attested self-signed cert:
-docker run -d -p 3000:8080 \\
-  -v "$PWD/server.crt:/etc/ssl/certs/atakit-cvm.crt:ro" \\
-  -e OPENAI_API_BASE_URL="${httpsBase}/v1" \\
-  -e OPENAI_API_KEY="atakit-cvm" \\
-  -e SSL_CERT_FILE="/etc/ssl/certs/atakit-cvm.crt" \\
-  -e REQUESTS_CA_BUNDLE="/etc/ssl/certs/atakit-cvm.crt" \\
-  -e NODE_EXTRA_CA_CERTS="/etc/ssl/certs/atakit-cvm.crt" \\
-  ghcr.io/open-webui/open-webui:main`,
-
-    dsh: `# Download & verify server.crt (expected SHA-256: ${certSha})
-curl -sSf http://${host}:${ep.http_bootstrap_port}/v1/attestation/tls-cert.pem -o server.crt
-
-# Use with curl or any OpenAI-compatible CLI / dsh harness:
-export SSL_CERT_FILE="$PWD/server.crt"
-export REQUESTS_CA_BUNDLE="$PWD/server.crt"
-export OPENAI_BASE_URL="${httpsBase}/v1"
-export OPENAI_API_KEY="atakit-cvm"
-
-curl --cacert ./server.crt "${httpsBase}/v1/chat/completions" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model":"${model}","messages":[{"role":"user","content":"Hello!"}],"max_tokens":128}'`,
-
-    python: `import httpx
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="${httpsBase}/v1",
-    api_key="atakit-cvm",
-    http_client=httpx.Client(verify="./server.crt"),
-)
-resp = client.chat.completions.create(
-    model="${model}",
-    messages=[{"role": "user", "content": "Hello from verified TLS!"}],
-    max_tokens=128,
-)
-print(resp.choices[0].message.content)`,
-
-    verify: `# Independent zero-trust verification (outside the CVM):
-# 1) Verify GCP AMD SEV + NVIDIA Blackwell GPU attestation (63/63 checks) via atakit CLI:
-atakit cloud verify-session <instance-name> --host ${host} --require-gpu \\
-  --workload-trust-pack gpu.atatp --workload-publisher-key <PUBKEY> \\
-  --collateral-trust-pack collateral.atatp --collateral-publisher-key <PUBKEY> \\
-  --report verify-report.json
-
-# 2) Verify TLS cert binding against the attested session_pubkey & save server.crt:
-python3 client/verify_endpoint.py --host ${host} --report verify-report.json --out ./server.crt`
-  };
-  document.getElementById("client-snippet").textContent = snippets[activeTab] || "";
-}
-
-async function refreshInfo() {
-  try {
-    const res = await fetch("/v1/attestation/info");
-    const data = await res.json();
-    currentInfo = data;
-
-    const m = data.model;
-    const rt = m.runtime || {};
-    document.getElementById("m-id").textContent = m.id;
-    document.getElementById("m-prec").textContent = m.precision.toUpperCase() + " (" + fmtGiB(m.total_bytes) + ")";
-    document.getElementById("m-rev").textContent = m.hf_revision;
-    document.getElementById("m-sha").textContent = m.weights_manifest_sha256;
-    document.getElementById("m-files").textContent = `${rt.verified_files ?? 0} / ${m.file_count} verified (${fmtGiB(rt.downloaded_bytes ?? 0)} downloaded)`;
-    const gpu = rt.gpu || {};
-    document.getElementById("m-gpu").textContent = gpu.name
-      ? `${gpu.name} (${gpu.memory_used_mib}/${gpu.memory_total_mib} MiB · driver ${gpu.driver_version})`
-      : "awaiting GPU telemetry";
-    document.getElementById("m-url").textContent = data.endpoint.openai_base_url;
-    document.getElementById("phase-pill").textContent = `phase: ${rt.phase || "unknown"}`;
-    document.getElementById("m-err").textContent = rt.error ? `Error: ${rt.error}` : "";
-
-    const pct = rt.sglang_ready
-      ? 100
-      : m.total_bytes > 0
-        ? Math.min(99, Math.round(((rt.downloaded_bytes || 0) / m.total_bytes) * 100))
-        : 0;
-    document.getElementById("m-bar").style.width = pct + "%";
-
-    if (rt.sglang_ready) setBadge("badge-model", "ok", "Model: READY");
-    else if (rt.phase === "error") setBadge("badge-model", "err", "Model: ERROR");
-    else setBadge("badge-model", "warn", `Model: ${rt.phase || "starting"} (${pct}%)`);
-
-    const t = data.tls;
-    document.getElementById("t-sha").textContent = t.cert_sha256;
-    document.getElementById("t-spki").textContent = t.spki_sha256;
-    document.getElementById("t-san").textContent = [...(t.san_ips || []), ...(t.san_dns || [])].join(", ");
-    document.getElementById("t-valid").textContent = `${t.not_before} -> ${t.not_after}`;
-    const bsig = t.binding_signature;
-    document.getElementById("t-sid").textContent = bsig ? bsig.session_id : (t.binding_error || "pending");
-    document.getElementById("t-sig").textContent = bsig ? bsig.signature : "—";
-    if (t.bound_to_session) {
-      setBadge("badge-tls", "ok", "TLS Binding: SIGNED");
-      document.getElementById("tls-bound-label").textContent = "Bound to Portal session key";
-    } else {
-      setBadge("badge-tls", "warn", "TLS Binding: pending");
-      document.getElementById("tls-bound-label").textContent = t.binding_error || "waiting for Portal";
-    }
-
-    if (data.portal.reachable) setBadge("badge-portal", "ok", "Portal: CONNECTED");
-    else setBadge("badge-portal", "err", "Portal: unreachable");
-
-    const host = data.endpoint.public_ip || window.location.hostname || "CVM_HOST";
-    document.getElementById("a-cli").textContent =
-`# Verify directly with atakit-verifierd (running on your machine):
-curl -sS -X POST http://127.0.0.1:19372/v1/verify -H 'Content-Type: application/json' -d '{
-  "portal": {"host": "${host}", "port": ${data.endpoint.portal_port}},
-  "base_image": "<PUBLISHER>/automata-linux:v0.4.0",
-  "workload": "<PUBLISHER>/${data.workload}:v0.1.0",
-  "require_gpu": true
-}' | jq '{verified, session_id, gpu, passed: ([.checks[] | select(.valid)] | length), total: (.checks | length)}'`;
-
-    renderClientSnippet();
-  } catch (e) {
-    console.error("refreshInfo failed", e);
-  }
-}
-
-async function fetchEvidence() {
-  const btn = document.getElementById("btn-fetch-evidence");
-  btn.disabled = true;
-  btn.textContent = "Collecting GPU + SEV Evidence…";
-  try {
-    const arr = new Uint8Array(32);
-    crypto.getRandomValues(arr);
-    const challenge = Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
-    const res = await fetch(`/v1/attestation/evidence?challenge=${challenge}`);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    lastEvidence = data;
-    const s = data.summary || {};
-    document.getElementById("a-mode").textContent = s.attestation_mode || "—";
-    document.getElementById("a-sid").textContent = s.session_id || "—";
-    const pub = currentInfo?.tls?.binding_signature?.session_pubkey?.key || "—";
-    document.getElementById("a-pub").textContent = pub;
-    document.getElementById("a-wid").textContent = s.workload_id || "—";
-    document.getElementById("a-bid").textContent = s.base_image_id || "—";
-    document.getElementById("a-gpu").textContent = s.gpu_attestation
-      ? `${s.gpu_attestation.kind} (report ${s.gpu_attestation.report_b64_len} B, cert_chain ${s.gpu_attestation.certificate_chain_b64_len} B)`
-      : "none / null";
-    document.getElementById("a-chal").textContent = "0x" + data.challenge;
-    document.getElementById("btn-dl-evidence").disabled = false;
-
-    const vp = data.verifierd_preview;
-    const vpEl = document.getElementById("a-verifierd");
-    if (vp && vp.result && Array.isArray(vp.result.checks)) {
-      const checks = vp.result.checks;
-      const passed = checks.filter(c => c.valid).length;
-      vpEl.innerHTML = `<div class="notice"><strong>In-CVM Verifier Preview:</strong> verified=${vp.result.verified} (${passed}/${checks.length} checks) · GPU=${vp.result.gpu?.status} (${vp.result.gpu?.driver_reference || "—"} / ${vp.result.gpu?.vbios_reference || "—"}). <em>Always re-verify client-side.</em></div>`;
-    } else if (vp && vp.error) {
-      vpEl.innerHTML = `<div class="small" style="color:var(--warn);">In-CVM verifier preview error: ${vp.error}</div>`;
-    } else {
-      vpEl.innerHTML = "";
-    }
-  } catch (e) {
-    document.getElementById("a-mode").textContent = "Error: " + e.message;
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Fetch Fresh Evidence (Random Nonce)";
-  }
-}
-
-document.querySelectorAll(".tab").forEach(btn => {
-  btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
-    activeTab = btn.dataset.tab;
-    renderClientSnippet();
-  });
-});
-
-document.getElementById("btn-copy-pem").addEventListener("click", async () => {
-  if (!currentCertPem) {
-    const r = await fetch("/v1/attestation/tls-cert.pem");
-    currentCertPem = await r.text();
-  }
-  await navigator.clipboard.writeText(currentCertPem);
-  const b = document.getElementById("btn-copy-pem");
-  b.textContent = "Copied!";
-  setTimeout(() => (b.textContent = "Copy PEM"), 1500);
-});
-
-document.getElementById("btn-fetch-evidence").addEventListener("click", fetchEvidence);
-
-document.getElementById("btn-dl-evidence").addEventListener("click", () => {
-  if (!lastEvidence) return;
-  const blob = new Blob([JSON.stringify(lastEvidence, null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `evidence-bundle-${lastEvidence.challenge.slice(0, 12)}.json`;
-  a.click();
-});
-
-document.getElementById("btn-send").addEventListener("click", async () => {
-  const out = document.getElementById("chat-output");
-  const prompt = document.getElementById("chat-input").value.trim();
-  if (!prompt || !currentInfo) return;
-  out.style.display = "block";
-  out.textContent = "Querying Qwen4-35B-A3B…";
-  try {
-    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
-    const res = await fetch("/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Atakit-Nonce": nonce },
-      body: JSON.stringify({
-        model: currentInfo.model.served_model_name,
-        messages: [{ role: "user", content: prompt }],
-        max_tokens: 256,
-      }),
-    });
-    const text = await res.text();
-    const reqId = res.headers.get("X-Atakit-Request-Id");
-    let display = text;
-    try {
-      const j = JSON.parse(text);
-      const reply = j.choices?.[0]?.message?.content;
-      if (reply !== undefined) display = reply;
-    } catch (_) {}
-    if (res.ok && reqId) {
-      const rRes = await fetch(`/v1/attestation/receipt/${reqId}`);
-      const receipt = rRes.ok ? await rRes.json() : null;
-      out.textContent = `${display}\n\n--- Signed Inference Receipt (${reqId}) ---\n${JSON.stringify(receipt, null, 2)}`;
-    } else {
-      out.textContent = `HTTP ${res.status}\n${display}`;
-    }
-  } catch (e) {
-    out.textContent = "Request failed: " + e.message;
-  }
-});
-
-if (window.location.protocol !== "https:") {
-  document.getElementById("chat-note").textContent =
-    "You are viewing the HTTP bootstrap port (:8000). Plaintext inference is blocked (HTTP 426); open the HTTPS endpoint (:8443) after pinning server.crt to test chat.";
-}
-
-refreshInfo().then(() => fetchEvidence());
-setInterval(refreshInfo, 5000);
-</script>
-</body>
+      function chatState() {
+        $("channel").textContent = secure ? "HTTPS" : "Read-only HTTP";
+        const enabled = secure && info?.model.runtime?.sglang_ready && info.tls.bound_to_session;
+        $("prompt").disabled = $("send").disabled = !enabled || pending;
+        $("secureLink").hidden = secure || !info;
+        if (info)
+          $("secureLink").href =
+            "https://" + location.hostname + ":" + Number(info.endpoint.https_port) + "/#playground";
+        $("chatNote").textContent = !secure
+          ? "Prompts require HTTPS. Check the self-signed certificate with your own client before connecting."
+          : !enabled
+            ? "Waiting for the model and signed session."
+            : "Use public test prompts. This page displays the receipt. Run the external client to verify its signature.";
+      }
+      $("prompt").onkeydown = (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") $("chat").requestSubmit();
+      };
+      $("chat").onsubmit = async (e) => {
+        e.preventDefault();
+        const prompt = $("prompt").value.trim();
+        if (!secure || !prompt || pending || $("send").disabled) return;
+        const sid = session(),
+          challenge = nonce(16);
+        pending = true;
+        chatState();
+        $("output").hidden = false;
+        $("answer").textContent = "Generating…";
+        $("receipt").hidden = true;
+        $("receipt").open = false;
+        $("receiptNote").textContent = "";
+        try {
+          const { data, headers } = await request(
+            "/v1/chat/completions",
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "X-Atakit-Nonce": challenge },
+              body: JSON.stringify({
+                model: info.model.served_model_name,
+                messages: [{ role: "user", content: prompt }],
+                chat_template_kwargs: { enable_thinking: false },
+                max_tokens: 512,
+              }),
+            },
+            180000,
+          );
+          if (sid !== session()) throw Error("Session changed. Please try again.");
+          $("answer").textContent = data.choices?.[0]?.message?.content || "No answer returned.";
+          try {
+            const id = headers.get("X-Atakit-Request-Id");
+            if (!id) throw Error("Missing request ID");
+            const result = await request("/v1/attestation/receipt/" + encodeURIComponent(id));
+            const r = result.data;
+            if (
+              !r.portal_signature?.signature ||
+              r.portal_signature.session_id !== sid ||
+              r.payload?.request_id !== id ||
+              r.payload.client_nonce !== challenge
+            )
+              throw Error("Unexpected receipt");
+            $("receiptBody").textContent = JSON.stringify(r, null, 2);
+            $("receipt").hidden = false;
+          } catch (err) {
+            $("receiptNote").textContent = "Receipt unavailable. " + err.message;
+          }
+        } catch (err) {
+          $("answer").textContent = "Request failed. " + err.message;
+        } finally {
+          pending = false;
+          chatState();
+        }
+      };
+      route();
+      chatState();
+      refresh();
+      setInterval(updateClock, 1000);
+      drawOrbit();
+    </script>
+  </body>
 </html>
