@@ -100,9 +100,6 @@ awk \
     $1 == "CHAIN_AUTHORITY_RPC_URL" { print $1 " = \"" rpc_url "\""; next }
     $1 == "CHAIN_AUTHORITY_CHAIN_ID" { print $1 " = \"" chain_id "\""; next }
     $1 == "CHAIN_AUTHORITY_SESSION_REGISTRY" { print $1 " = \"" session_registry "\""; next }
-    $1 == "VERIFIERD_RPC_URL" { print $1 " = \"" rpc_url "\""; next }
-    $1 == "VERIFIERD_CHAIN_ID" { print $1 " = \"" chain_id "\""; next }
-    $1 == "VERIFIERD_SESSION_REGISTRY" { print $1 " = \"" session_registry "\""; next }
     { print }
   ' "$manifest" >"$rendered_manifest"
 mv "$rendered_manifest" "$manifest"
@@ -121,9 +118,6 @@ require_rendered_line() {
 require_rendered_line "CHAIN_AUTHORITY_RPC_URL = \"$chain_rpc_url\"" 1
 require_rendered_line "CHAIN_AUTHORITY_CHAIN_ID = \"$chain_id\"" 1
 require_rendered_line "CHAIN_AUTHORITY_SESSION_REGISTRY = \"$session_registry\"" 1
-require_rendered_line "VERIFIERD_RPC_URL = \"$chain_rpc_url\"" 1
-require_rendered_line "VERIFIERD_CHAIN_ID = \"$chain_id\"" 1
-require_rendered_line "VERIFIERD_SESSION_REGISTRY = \"$session_registry\"" 1
 
 key_public_value() {
   local key_name="$1"
@@ -144,7 +138,7 @@ done
 if [[ -z "$measurement_pack" ]]; then
   measurement_output="$(
     NO_COLOR=1 "$atakit_imgbuild_bin" measurement-pack \
-      automata-linux:v0.3.0-debug \
+      automata-linux:v0.4.2-debug \
       --signing-key "$workload_signing_key"
   )"
   echo "$measurement_output"

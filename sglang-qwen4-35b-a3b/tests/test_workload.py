@@ -31,6 +31,38 @@ import app as gateway_app  # noqa: E402
 import verify_endpoint  # noqa: E402
 
 
+class VerifierdRequestTests(unittest.TestCase):
+    def test_live_authorities(self):
+        import verify_endpoint
+        from unittest.mock import patch
+
+        for field, route in (("chain", "chain"), ("trust_packs", "trust-packs")):
+            with patch("urllib.request.urlopen") as send:
+                reply = send.return_value.__enter__.return_value
+                reply.status = 200
+                reply.read.return_value = b'{"verified":true}'
+                verify_endpoint.fetch_verifierd_report(
+                    verifierd_url="http://localhost:9100", host="vm.example",
+                    portal_port=2024, base_image="base", workload="model", trust={field: {}}
+                )
+                request = send.call_args.args[0]
+                self.assertEqual(request.full_url, "http://localhost:9100/v1/verify/portal/" + route)
+                self.assertEqual(json.loads(request.data), {
+                    "target_portal": {"host": "vm.example", "port": 2024},
+                    "base_image": "base", "workload": "model", "require_gpu": True, field: {},
+                })
+
+    def test_reject_mixed_authorities(self):
+        import verify_endpoint
+
+        with self.assertRaises(ValueError):
+            verify_endpoint.fetch_verifierd_report(
+                verifierd_url="http://localhost:9100", host="vm.example",
+                portal_port=2024, base_image="base", workload="model",
+                trust={"chain": {}, "trust_packs": {}},
+            )
+
+
 class ManifestTests(unittest.TestCase):
     def test_manifest_consistency_and_pinned_digest(self) -> None:
         sglang_m = json.loads((ROOT / "sglang/model-manifest.json").read_text("utf-8"))

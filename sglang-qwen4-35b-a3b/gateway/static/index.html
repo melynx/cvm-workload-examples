@@ -1659,9 +1659,9 @@
             "  ghcr.io/open-webui/open-webui:main",
           ],
           daemon: [
-            "# Use a local verifier configured with trusted policies.",
+            "# Use a local verifier and your own trust.json.",
             "python3 client/verify_endpoint.py --host " + location.hostname + " \\",
-            "  --verifierd http://127.0.0.1:19372 \\",
+            "  --verifierd http://127.0.0.1:19372 --trust-file trust.json \\",
             '  --base-image "$BASE_IMAGE_REF" --workload "$WORKLOAD_REF" --out ./server.crt',
           ],
         };

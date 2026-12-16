@@ -1,4 +1,4 @@
-format = 17
+format = 18
 
 # Confidential GPU inference workload serving Qwen/Qwen3.8-27B (BF16) with SGLang 1.0.0
 # on a single GCP g4-standard-48 (96 GB NVIDIA RTX PRO 6000 Blackwell).

@@ -314,6 +314,11 @@ def _verify_peer_handshake(peer_data):
         EXPECTED_BASE_IMAGE_REF,
         EXPECTED_WORKLOAD_REF,
         VERIFIERD_URL,
+        {
+            "rpc_url": os.environ["CHAIN_AUTHORITY_RPC_URL"],
+            "chain_id": int(os.environ["CHAIN_AUTHORITY_CHAIN_ID"]),
+            "session_registry": os.environ["CHAIN_AUTHORITY_SESSION_REGISTRY"].lower(),
+        },
     )
     if verification["session_id"].lower() != peer_info.get("session_id", "").lower():
         raise ValueError(

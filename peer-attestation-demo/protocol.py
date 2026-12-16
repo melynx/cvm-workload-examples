@@ -282,7 +282,8 @@ def verify_peer_session(
     base_image: str,
     workload: str,
     verifierd_url: str,
-    timeout: int = 90,
+    chain: dict,
+    timeout: int = 370,
 ) -> dict:
     """Ask atakit-verifierd to verify one portal's current session."""
     if not isinstance(portal, dict):
@@ -304,14 +305,15 @@ def verify_peer_session(
 
     payload = json.dumps(
         {
-            "portal": {"host": portal_host, "port": portal_port},
+            "target_portal": {"host": portal_host, "port": portal_port},
+            "chain": chain,
             "base_image": base_image,
             "workload": workload,
         },
         separators=(",", ":"),
     ).encode()
     request = urllib.request.Request(
-        verifierd_url.rstrip("/") + "/v1/verify",
+        verifierd_url.rstrip("/") + "/v1/verify/portal/chain",
         payload,
         {
             "Content-Type": "application/json",
@@ -335,11 +337,11 @@ def verify_peer_session(
         if not detail:
             detail = body.decode(errors="replace") or error.reason
         raise VerifierdError(
-            f"atakit-verifierd POST /v1/verify returned {error.code}: {detail}"
+            f"atakit-verifierd POST /v1/verify/portal/chain returned {error.code}: {detail}"
         ) from error
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as error:
         raise VerifierdError(
-            f"atakit-verifierd POST /v1/verify failed: {error}"
+            f"atakit-verifierd POST /v1/verify/portal/chain failed: {error}"
         ) from error
 
     if not isinstance(result, dict) or result.get("verified") is not True:

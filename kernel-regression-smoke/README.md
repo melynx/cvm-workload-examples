@@ -1,6 +1,6 @@
 # Kernel regression smoke workload
 
-This format-17 workload runs a Python probe on TCP 8080 and an iperf3 server on TCP 5201. Both ports are unauthenticated. Restrict inbound TCP 8080 and 5201 to the test runner in the firewall. Use a test VM and test data. Clients that can reach port 8080 can start benchmarks and replace the persistence test file.
+This format-18 workload runs a Python probe on TCP 8080 and an iperf3 server on TCP 5201. Both ports are unauthenticated. Restrict inbound TCP 8080 and 5201 to the test runner in the firewall. Use a test VM and test data. Clients that can reach port 8080 can start benchmarks and replace the persistence test file.
 
 ## Build
 

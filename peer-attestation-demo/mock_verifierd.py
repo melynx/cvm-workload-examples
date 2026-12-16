@@ -26,10 +26,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(
                 200,
                 {
-                    "trust_mode": "mock",
                     "portal_allowed_ports": [2024],
                     "portal_allowed_cidrs": None,
-                    "packs": [],
                     "supported_platforms": ["mock"],
                 },
             )
@@ -37,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
-        if self.path != "/v1/verify":
+        if self.path != "/v1/verify/portal/chain":
             self.send_error(404)
             return
         length = int(self.headers.get("Content-Length", 0))
@@ -46,7 +44,7 @@ class Handler(BaseHTTPRequestHandler):
         except json.JSONDecodeError as error:
             self._json(400, {"checks": [], "errors": [f"invalid JSON: {error}"]})
             return
-        portal = request.get("portal") or {}
+        portal = request.get("target_portal") or {}
         portal_host = str(portal.get("host", "")).lower()
         portal_port = portal.get("port")
         portal_key = f"{portal_host}:{portal_port}"

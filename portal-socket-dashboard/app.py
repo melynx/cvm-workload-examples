@@ -24,12 +24,7 @@ EVIDENCE_ROUTE = "/portal-external-api/session/evidence-bundle"
 SIGN_ROUTE = "/sign-message"
 PORTAL_HTTPS_HOST = os.environ.get("PORTAL_HTTPS_HOST", "host.containers.internal")
 PORTAL_HTTPS_PORT = int(os.environ.get("PORTAL_HTTPS_PORT", "2024"))
-VERIFIERD_CHAIN_URL = os.environ.get(
-    "VERIFIERD_CHAIN_URL", "http://verifierd-chain:9100"
-)
-VERIFIERD_TRUST_PACK_URL = os.environ.get(
-    "VERIFIERD_TRUST_PACK_URL", "http://verifierd-trust-pack:9100"
-)
+VERIFIER_SOCKET = "/mnt/verifier/verifier.sock"
 CHAIN_AUTHORITY_RPC_URL = os.environ.get("CHAIN_AUTHORITY_RPC_URL", "")
 CHAIN_AUTHORITY_CHAIN_ID = os.environ.get("CHAIN_AUTHORITY_CHAIN_ID", "")
 CHAIN_AUTHORITY_SESSION_REGISTRY = os.environ.get(
@@ -98,7 +93,12 @@ def decode_response(response):
 
 
 def portal_request(path, method="GET", payload=None):
-    connection = UnixHTTPConnection(PORTAL_SOCKET)
+    return socket_request(PORTAL_SOCKET, path, method, payload)
+
+
+def socket_request(socket_path, path, method="GET", payload=None, timeout=30):
+    connection = UnixHTTPConnection(socket_path)
+    connection.timeout = timeout
     try:
         body = None
         headers = {"accept": "application/json"}
@@ -267,27 +267,55 @@ def source_kinds(verification):
     )
 
 
-def loaded_packs(config):
-    packs = get_path(config.get("body") or {}, "packs")
-    return packs if isinstance(packs, list) else []
+def verified_packs(verification):
+    packs = get_path(verification.get("body") or {}, "trust_packs") or {}
+    if not packs:
+        return []
+    return [*packs["collateral"], packs["workload"]]
 
 
-def collect_verifier(url, evidence, challenge, ready):
-    health = safe_request(lambda: json_http_request(url, "/v1/health"))
-    config = safe_request(lambda: json_http_request(url, "/v1/config"))
+def trust_inputs(mode):
+    if mode == "chain":
+        return {"chain": {
+            "rpc_url": CHAIN_AUTHORITY_RPC_URL,
+            "chain_id": int(CHAIN_AUTHORITY_CHAIN_ID),
+            "session_registry": CHAIN_AUTHORITY_SESSION_REGISTRY.lower(),
+        }}
+    if mode != "trust-packs":
+        raise ValueError("invalid verifierd route")
+
+    def pack(name, publisher):
+        with open("/atakit-portal/unmeasured-data/" + name + ".atatp", "rb") as archive:
+            data = archive.read(8 * 1024 * 1024 + 1)
+        if not data or len(data) > 8 * 1024 * 1024:
+            raise ValueError("invalid trust pack size")
+        return {"publisher_pubkey": publisher,
+                "data": base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")}
+
+    return {"trust_packs": {
+        "collateral": [pack("collateral", TRUST_PACK_COLLATERAL_PUBLISHER_PUBKEY)],
+        "workload": pack("workload", TRUST_PACK_WORKLOAD_PUBLISHER_PUBKEY),
+    }}
+
+
+def collect_verifier(mode, evidence, challenge, ready):
+    path = "/v1/verify/session-bundle/" + mode
+    health = safe_request(lambda: socket_request(VERIFIER_SOCKET, "/v1/health"))
+    config = safe_request(lambda: socket_request(VERIFIER_SOCKET, "/v1/config"))
     if ready:
         verification = safe_request(
-            lambda: json_http_request(
-                url,
-                "/v1/verify-session-bundle",
+            lambda: socket_request(
+                VERIFIER_SOCKET,
+                path,
                 "POST",
                 {
+                    **trust_inputs(mode),
                     "session_evidence": evidence,
                     "expected_challenge": challenge,
                     "base_image": EXPECTED_BASE_IMAGE_REF,
                     "workload": EXPECTED_WORKLOAD_REF,
                 },
-                timeout=360,
+                timeout=370,
             )
         )
     else:
@@ -297,7 +325,8 @@ def collect_verifier(url, evidence, challenge, ready):
             "error": "evidence bundle is not ready",
         }
     return {
-        "endpoint": url,
+        "endpoint": path,
+        "authority": mode,
         "health": health,
         "config": config,
         "verification": verification,
@@ -308,7 +337,7 @@ def collect_verifier(url, evidence, challenge, ready):
 
 
 def build_trust_assumptions(chain_verifier, pack_verifier, binding_mode):
-    packs = loaded_packs(pack_verifier["config"])
+    packs = verified_packs(pack_verifier["verification"])
     digest_pins_configured = False
     return [
         {
@@ -325,7 +354,7 @@ def build_trust_assumptions(chain_verifier, pack_verifier, binding_mode):
             },
             "observed_trust_inputs": chain_verifier["trust_input_sources"],
             "remaining_assumptions": [
-                "The configured chain endpoint returns the canonical state for chain ID 31337.",
+                "The configured RPC returns canonical state for the selected chain.",
                 "Authorized registry updates can change the policy accepted by later requests.",
                 "Session registration is separate from using the chain as the policy authority.",
             ],
@@ -349,14 +378,14 @@ def build_trust_assumptions(chain_verifier, pack_verifier, binding_mode):
                     "No pack digest pins are configured. A correctly signed, unexpired "
                     "replacement pack from either publisher is accepted."
                 ),
-                "The unmeasured pack files are available at daemon startup.",
+                "The unmeasured pack files are available to the caller on each request.",
                 "Missing pack inputs fail closed and are not filled from the registry.",
             ],
         },
         {
             "name": "Intel TDX vendor collateral",
             "authority": (
-                "Both daemons use Automata's Hoodi on-chain PCCS as the transport "
+                "Both requests use Automata's Hoodi on-chain PCCS as the transport "
                 "for Intel-signed TDX DCAP collateral. Intel signatures are checked locally."
             ),
             "configuration": TDX_COLLATERAL,
@@ -530,14 +559,14 @@ def _collect_snapshot():
     with ThreadPoolExecutor(max_workers=2) as executor:
         chain_future = executor.submit(
             collect_verifier,
-            VERIFIERD_CHAIN_URL,
+            "chain",
             evidence,
             challenge,
             evidence_ready,
         )
         pack_future = executor.submit(
             collect_verifier,
-            VERIFIERD_TRUST_PACK_URL,
+            "trust-packs",
             evidence,
             challenge,
             evidence_ready,
@@ -549,7 +578,7 @@ def _collect_snapshot():
     pack_verification = pack_verifier["verification"]
     chain_config = chain_verifier["config"]
     pack_config = pack_verifier["config"]
-    pack_summaries = loaded_packs(pack_config)
+    pack_summaries = verified_packs(pack_verification)
     pack_kinds = sorted(
         pack.get("kind")
         for pack in pack_summaries
@@ -699,20 +728,20 @@ def _collect_snapshot():
         },
         {
             "group": "5 · verifierd",
-            "name": "chain verifier starts with the measured Solidity-registry authority",
+            "name": "verifierd checks the session against the measured registry",
             "ok": chain_verifier["health"].get("status") == 200
             and get_path(chain_verifier["health"].get("body") or {}, "status") == "ok"
             and chain_config.get("status") == 200
-            and get_path(chain_config.get("body") or {}, "trust_mode") == "chain",
+            and chain_verification.get("status") == 200,
             "actual": chain_config,
         },
         {
             "group": "5 · verifierd",
-            "name": "trust-pack verifier loads one current pack for each required role",
+            "name": "verifierd accepts one current pack for each required role",
             "ok": pack_verifier["health"].get("status") == 200
             and get_path(pack_verifier["health"].get("body") or {}, "status") == "ok"
             and pack_config.get("status") == 200
-            and get_path(pack_config.get("body") or {}, "trust_mode") == "trust-pack"
+            and pack_verification.get("status") == 200
             and pack_kinds == ["collateral-trust", "workload-trust"]
             and packs_are_current_and_identified,
             "actual": {
@@ -753,7 +782,8 @@ def _collect_snapshot():
             "ok": bool(chain_verifier["trust_input_sources"])
             and chain_verifier["trust_input_source_kinds"] == ["chain"]
             and bool(pack_verifier["trust_input_sources"])
-            and pack_verifier["trust_input_source_kinds"] == ["pack"],
+            and "pack" in pack_verifier["trust_input_source_kinds"]
+            and "chain" not in pack_verifier["trust_input_source_kinds"],
             "actual": {
                 "chain": chain_verifier["trust_input_sources"],
                 "trust_pack": pack_verifier["trust_input_sources"],
@@ -761,7 +791,7 @@ def _collect_snapshot():
         },
         {
             "group": "5 · verifierd",
-            "name": "both verifiers validate GCP TDX evidence with on-chain DCAP collateral",
+            "name": "both requests validate GCP TDX evidence with on-chain DCAP collateral",
             "ok": get_path(bundle, "platform", "cloud") == "gcp"
             and get_path(bundle, "platform", "tee") == "tdx"
             and chain_verification.get("status") == 200
@@ -794,8 +824,8 @@ def _collect_snapshot():
         },
         {
             "group": "Evidence",
-            "name": "format-2 evidence has the requested 65-byte binding signature",
-            "ok": bundle.get("format") == 2
+            "name": "format-3 evidence has the requested 65-byte binding signature",
+            "ok": bundle.get("format") == 3
             and binding.get("challenge") == challenge
             and signature_is_valid_shape(binding.get("signature")),
             "actual": evidence_summary(evidence_response),
@@ -811,8 +841,8 @@ def _collect_snapshot():
             "evidence": EVIDENCE_ROUTE,
             "sign_message": SIGN_ROUTE,
             "https": f"https://{PORTAL_HTTPS_HOST}:{PORTAL_HTTPS_PORT}",
-            "verifierd_chain": VERIFIERD_CHAIN_URL,
-            "verifierd_trust_pack": VERIFIERD_TRUST_PACK_URL,
+            "verifierd_chain": chain_verifier["endpoint"],
+            "verifierd_trust_pack": pack_verifier["endpoint"],
         },
         "checks": checks,
         "startup": startup,
@@ -928,7 +958,7 @@ INDEX_HTML = r"""<!doctype html>
     <section><h2>Request binding</h2><dl id="binding"></dl></section>
     <section class="half"><h2>Chain-authority verifier</h2><dl id="verifier-chain"></dl><div class="source" id="chain-sources"></div></section>
     <section class="half"><h2>Trust-pack-authority verifier</h2><dl id="verifier-pack"></dl><div class="source" id="pack-sources"></div></section>
-    <section class="full"><h2>Loaded trust packs</h2><div id="packs" class="pack-grid"></div></section>
+    <section class="full"><h2>Verified trust packs</h2><div id="packs" class="pack-grid"></div></section>
     <section class="full"><h2>Trust assumptions and proof limits</h2><div id="assumptions" class="assumption-grid"></div></section>
     <section class="full"><h2>Items 1–5 and dual-verifier live checks</h2><ul id="checks" class="checks"></ul></section>
     <section class="full"><h2>Test paths</h2><dl id="routes"></dl></section>
@@ -940,7 +970,7 @@ const esc=value=>String(value??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const short=value=>{const s=String(value??'—');return s.length>30?s.slice(0,14)+'…'+s.slice(-12):s};
 const rows=items=>items.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
 const sourceText=value=>Object.keys(value||{}).length?JSON.stringify(value):'No trust-input provenance reported';
-const verifierRows=verifier=>{const config=verifier?.config?.body||{}, verification=verifier?.verification||{}, body=verification.body||{};return rows([['Endpoint',verifier?.endpoint],['Trust mode',config.trust_mode],['HTTP',verification.status],['Verified',body.verified],['Session',short(body.session_id)],['Binding',body.binding_mode],['Platforms',(config.supported_platforms||[]).join(', ')],['Allowed ports',(config.portal_allowed_ports||[]).join(', ')]]);};
+const verifierRows=verifier=>{const config=verifier?.config?.body||{}, verification=verifier?.verification||{}, body=verification.body||{};return rows([['Endpoint',verifier?.endpoint],['Trust mode',verifier.authority],['HTTP',verification.status],['Verified',body.verified],['Session',short(body.session_id)],['Binding',body.binding_mode],['Platforms',(config.supported_platforms||[]).join(', ')],['Allowed ports',(config.portal_allowed_ports||[]).join(', ')]]);};
 const packCards=packs=>(packs||[]).map(pack=>`<article class="pack"><h3>${esc(pack.kind)}</h3>${rows([['Issuer',pack.issuer],['Revision',pack.revision],['Digest',pack.digest],['Not before',new Date((pack.not_before||0)*1000).toISOString()],['Not after',new Date((pack.not_after||0)*1000).toISOString()]])}</article>`).join('')||'<article class="pack">No packs reported.</article>';
 const assumptionCards=items=>(items||[]).map(item=>{const details=item.coordinates||item.publisher_keys||item.configuration||{};return `<article class="assumption"><h3>${esc(item.name)}</h3><p>${esc(item.authority)}</p>${rows(Object.entries(details))}<h4>Still assumed or outside this proof</h4><ul>${(item.remaining_assumptions||[]).map(value=>`<li>${esc(value)}</li>`).join('')}</ul></article>`}).join('');
 async function run(){
@@ -961,7 +991,7 @@ async function run(){
     el('verifier-pack').innerHTML=verifierRows(packVerifier);
     el('chain-sources').textContent='Observed trust inputs: '+sourceText(chainVerifier.trust_input_sources);
     el('pack-sources').textContent='Observed trust inputs: '+sourceText(packVerifier.trust_input_sources);
-    el('packs').innerHTML=packCards(packVerifier?.config?.body?.packs);
+    el('packs').innerHTML=packCards(packVerifier?.verification?.body?.trust_packs ? [...packVerifier.verification.body.trust_packs.collateral, packVerifier.verification.body.trust_packs.workload] : []);
     el('assumptions').innerHTML=assumptionCards(data.verifierd?.trust_assumptions);
     el('checks').innerHTML=(data.checks||[]).map(c=>`<li><b class="${c.ok?'':'bad'}">${c.ok?'✓':'×'}</b><span><small>${esc(c.group||'')}</small><br>${esc(c.name)}</span><span class="actual">${esc(typeof c.actual==='object'?JSON.stringify(c.actual):c.actual)}</span></li>`).join('');
     el('raw').textContent=JSON.stringify(data,null,2);
@@ -1017,7 +1047,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    threading.Thread(target=capture_startup_observations, daemon=True).start()
+    # Portal waits for /healthz before it registers the session.
+    # Finish the pre-session probes before opening the HTTP listener.
+    if SERVICE_ROLE == "primary":
+        capture_startup_observations()
     ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
 
 

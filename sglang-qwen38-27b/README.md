@@ -1,6 +1,6 @@
 # Confidential SGLang · `Qwen/Qwen3.8-27B` (BF16) on GCP G4
 
-Format-17 ATAKIT confidential GPU workload serving full **BF16 `Qwen/Qwen3.8-27B`** (~51.8 GiB) with **SGLang v1.0.0 (`cu130`)** on a single GCP `g4-standard-48` (AMD SEV + 1× NVIDIA RTX PRO 6000 Blackwell 96 GB).
+Format-18 ATAKIT confidential GPU workload serving full **BF16 `Qwen/Qwen3.8-27B`** (~51.8 GiB) with **SGLang v1.0.0 (`cu130`)** on a single GCP `g4-standard-48` (AMD SEV + 1× NVIDIA RTX PRO 6000 Blackwell 96 GB).
 
 ## Highlights
 
@@ -18,14 +18,14 @@ cd /home/czl/work/cvm-workload-examples/sglang-qwen38-27b
 atakit workload build -d . -o .
 ```
 
-> Note: Built for Automata Linux v0.4.0 **Option A** storage (Podman's `graphroot` lives directly on `/atakit-portal/`, scaling with `--boot-disk-size` with no 8 GiB loopback cap). The SHA-256 hash-locked `sglang/requirements.lock` (`sglang==1.0.0`, `torch==2.14.1+cu130`, `sglang-kernel==0.4.11`, `flashinfer-python==0.7.4`, `transformers==5.19.0`) is baked directly into `/opt/venv` inside the measured `sglang` container image (zero first-boot `pip install`). Only a small **TPM-encrypted `10GB` `[disks.cache]` disk** (`access = ["read", "write", "execute"]`) is needed for Triton/FlashInfer JIT caches, alongside the **unencrypted `128GB` `[disks.models]` disk** (`access = ["read", "write"]`, reusable via `--attach-disk`).
+> Note: Targets Automata Linux v0.4.2 **Option A** storage (Podman's `graphroot` lives directly on `/atakit-portal/`, scaling with `--boot-disk-size` with no 8 GiB loopback cap). The SHA-256 hash-locked `sglang/requirements.lock` (`sglang==1.0.0`, `torch==2.14.1+cu130`, `sglang-kernel==0.4.11`, `flashinfer-python==0.7.4`, `transformers==5.19.0`) is baked directly into `/opt/venv` inside the measured `sglang` container image (zero first-boot `pip install`). Only a small **TPM-encrypted `10GB` `[disks.cache]` disk** (`access = ["read", "write", "execute"]`) is needed for Triton/FlashInfer JIT caches, alongside the **unencrypted `128GB` `[disks.models]` disk** (`access = ["read", "write"]`, reusable via `--attach-disk`).
 
 ## Deploy on `g4-standard-48`
 
 ```bash
 atakit cloud deploy ./sglang-qwen38-27b-v0.2.0.atawl \
   --name qwen38-27b \
-  --image automata-linux:v0.4.0 \
+  --image automata-linux:v0.4.2 \
   --target <your-g4-target> \
   --boot-disk-size 60GB \
   --disk-setup cache=create \
@@ -61,7 +61,8 @@ Or directly via your local `atakit-verifierd`:
 ```bash
 python3 client/verify_endpoint.py \
   --host <VM_IP> \
-  --verifierd http://127.0.0.1:19372 \
+  --verifierd http://127.0.0.1:19372 --trust-file trust.json \
+  --base-image "$BASE_IMAGE_REF" --workload "$WORKLOAD_REF" \
   --out ./server.crt
 ```
 
@@ -96,3 +97,23 @@ curl --cacert ./server.crt "https://<VM_IP>:8443/v1/chat/completions" \
 ```bash
 python3 -m unittest discover -s tests -v
 ```
+
+## Verify with a local verifierd
+
+Use `--verifierd http://127.0.0.1:19372 --trust-file trust.json` with
+`--base-image` and `--workload` set to the expected publisher-qualified references.
+Supply a trusted local JSON file containing exactly one authority. For example,
+replace these illustrative coordinates with the registry you trust.
+
+```json
+{"chain":{"rpc_url":"https://rpc.example","chain_id":560048,"session_registry":"0x1111111111111111111111111111111111111111"}}
+```
+
+For signed packs, supply `trust_packs` with one `workload` and an array called
+`collateral`. Each entry contains `publisher_pubkey` and the full archive as
+unpadded base64url in `data`. The client uses the corresponding live Portal route
+and requires GPU verification. Never accept this file from the inference server.
+
+The optional gateway preview uses `VERIFIERD_URL`, `EXPECTED_BASE_IMAGE_REF`,
+`EXPECTED_WORKLOAD_REF` and `CHAIN_AUTHORITY_RPC_URL`, `CHAIN_AUTHORITY_CHAIN_ID`
+and `CHAIN_AUTHORITY_SESSION_REGISTRY`. It is informational. Run the client independently.

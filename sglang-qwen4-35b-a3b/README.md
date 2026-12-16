@@ -1,12 +1,12 @@
 # Confidential SGLang · `Qwen/Qwen4-35B-A3B-FP8` on GCP G4
 
-Format-17 ATAKIT confidential GPU workload serving native **FP8 `Qwen/Qwen4-35B-A3B-FP8`** (~56.04 GiB, 35B total / 3B active + 20B FP8 Per-Layer N-gram Embeddings, hybrid Gated DeltaNet + Qwen Sparse Attention, native 1M context) with **SGLang (PR #55182 Qwen4 support, `cu130`)** on a single GCP `g4-standard-48` (AMD SEV + 1× NVIDIA RTX PRO 6000 Blackwell 96 GB).
+Format-18 ATAKIT confidential GPU workload serving native **FP8 `Qwen/Qwen4-35B-A3B-FP8`** (~56.04 GiB, 35B total / 3B active + 20B FP8 Per-Layer N-gram Embeddings, hybrid Gated DeltaNet + Qwen Sparse Attention, native 1M context) with **SGLang (PR #55182 Qwen4 support, `cu130`)** on a single GCP `g4-standard-48` (AMD SEV + 1× NVIDIA RTX PRO 6000 Blackwell 96 GB).
 
 **Source release v0.1.0** includes the workload definition, both container
 builds, [dashboard](gateway/static/index.html) and [verification client](client/verify_endpoint.py).
 Build the `.atawl` locally. This release has no prebuilt archive or Hoodi registration.
 
-We tested [Atakit v0.8.1](https://github.com/automata-network/atakit/releases/tag/v0.8.1)
+The earlier format 17 test used [Atakit v0.8.1](https://github.com/automata-network/atakit/releases/tag/v0.8.1)
 with [Automata Linux v0.4.1](https://github.com/automata-network/automata-linux/releases/tag/v0.4.1)
 (non-debug) on GCP G4 Spot. The test covered GPU attestation, HTTPS, regular
 and streaming inference, and signed receipts.
@@ -68,9 +68,9 @@ atakit workload build -d . --engine podman --signing-key publisher -o .runtime
 
 A trust pack is a signed file that tells Atakit what to accept during
 verification. Create one for your build and one for Google's platform
-certificate. Download the GCP measurement pack for Automata Linux v0.4.1
+certificate. Download the GCP measurement pack for Automata Linux v0.4.2
 and its matching `.sig` and `.pubkey` files from the
-[image release](https://github.com/automata-network/automata-linux/releases/tag/v0.4.1)
+[image release](https://github.com/automata-network/automata-linux/releases/tag/v0.4.2)
 into `.runtime/`. Keep the original filenames.
 
 ```bash
@@ -88,7 +88,7 @@ session for the commands below.
 PUBKEY='<publisher-public-key-hex>'
 ARCHIVE=.runtime/sglang-qwen4-35b-a3b-v0.1.0.atawl
 atakit trust-pack build workload "$ARCHIVE" \
-  --measurement-pack .runtime/automata-linux-v0.4.1-gcp.measurement-pack.json \
+  --measurement-pack .runtime/automata-linux-v0.4.2-gcp.measurement-pack.json \
   --signing-key publisher --valid-for 7d --out .runtime/workload.atatp
 atakit trust-pack build collateral --config .runtime/roots/collateral.toml \
   --signing-key publisher --valid-for 7d --out .runtime/collateral.atatp
@@ -96,8 +96,8 @@ atakit trust-pack build collateral --config .runtime/roots/collateral.toml \
 
 ## Deploy on G4 Spot
 
-Download and verify `automata-linux-v0.4.1-gcp.atabi` from the same image
-release. Run `atakit image import .runtime/automata-linux-v0.4.1-gcp.atabi`
+Download and verify `automata-linux-v0.4.2-gcp.atabi` from the same image
+release. Run `atakit image import .runtime/automata-linux-v0.4.2-gcp.atabi`
 if your Atakit image store does not already contain the GCP image.
 Configure a GCP target named `g4-spot` with `vmtype = "g4-standard-48"`,
 `spot = true`, `registration = "off"` and your owner key. Choose a zone with
@@ -110,7 +110,7 @@ TRUST=(
   --workload-trust-pack .runtime/workload.atatp --workload-publisher-key "$PUBKEY"
 )
 atakit cloud deploy "$ARCHIVE" --name qwen4-35b-a3b \
-  --image automata-linux:v0.4.1 --target g4-spot --boot-disk-size 60GB \
+  --image automata-linux:v0.4.2 --target g4-spot --boot-disk-size 60GB \
   --disk-setup cache=create --disk-setup models=create \
   --init-upload-timeout 1800 "${TRUST[@]}"
 atakit cloud status qwen4-35b-a3b --target g4-spot --live
@@ -154,3 +154,23 @@ Use the Python environment created above. These tests run without a GPU.
 ```bash
 .runtime/venv/bin/python -m unittest discover -s tests -v
 ```
+
+## Verify with a local verifierd
+
+Use `--verifierd http://127.0.0.1:19372 --trust-file trust.json` with
+`--base-image` and `--workload` set to the expected publisher-qualified references.
+Supply a trusted local JSON file containing exactly one authority. For example,
+replace these illustrative coordinates with the registry you trust.
+
+```json
+{"chain":{"rpc_url":"https://rpc.example","chain_id":560048,"session_registry":"0x1111111111111111111111111111111111111111"}}
+```
+
+For signed packs, supply `trust_packs` with one `workload` and an array called
+`collateral`. Each entry contains `publisher_pubkey` and the full archive as
+unpadded base64url in `data`. The client uses the corresponding live Portal route
+and requires GPU verification. Never accept this file from the inference server.
+
+The optional gateway preview uses `VERIFIERD_URL`, `EXPECTED_BASE_IMAGE_REF`,
+`EXPECTED_WORKLOAD_REF` and `CHAIN_AUTHORITY_RPC_URL`, `CHAIN_AUTHORITY_CHAIN_ID`
+and `CHAIN_AUTHORITY_SESSION_REGISTRY`. It is informational. Run the client independently.

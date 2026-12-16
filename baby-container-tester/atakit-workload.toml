@@ -1,10 +1,10 @@
-format = 5
+format = 18
 
 [workload]
 name = "baby-container-tester"
 version = "v0.2.0"
 base-image-mode = "whitelist"
-base-image = ["0xaef8fc89416f01494ec6534de68d30aab26d7598db8a05967b0ba7d3ecb259d2/automata-linux:v0.3.0-debug"]
+base-image = ["0xaef8fc89416f01494ec6534de68d30aab26d7598db8a05967b0ba7d3ecb259d2/automata-linux:v0.4.2-debug"]
 image = { build = ".", containerfile = "Containerfile" }
 ports = ["3000:3000/tcp"]
 restart = "unless-stopped"
@@ -16,7 +16,7 @@ boot-disk-size = "20GB"
 disk = "upload-spool"
 base-path = "/"
 mount-path = "/var/lib/baby-container-tester/uploads"
-read-only = false
+access = ["read", "write"]
 
 [workload.environment]
 PORT = "3000"
