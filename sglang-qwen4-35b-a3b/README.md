@@ -51,15 +51,18 @@ Measured live over HTTPS with `llama-benchy 0.4.0` (`--no-cache`, `pp=2048`, `tg
 
 ## Build from source
 
-Use Linux x86-64, Podman and Atakit v0.8.1. The commands assume you configured
+Use Linux x86-64, Podman and Atakit v0.8.2. The commands assume you configured
 a signing key named `publisher` in Atakit. Keep private keys outside the
 checkout. The test build produced a 3.70 GiB archive. Allow extra space for
 container images and build files. The worker downloads the 56.04 GiB of model
 files on first boot.
 
+Start at the root of this checkout. Use the current format 18 source and
+its verification client together. The original `sglang-qwen4-35b-a3b/v0.1.0`
+Git tag predates the four verifierd routes.
+
 ```bash
-git clone --branch sglang-qwen4-35b-a3b/v0.1.0 --depth 1 https://github.com/melynx/cvm-workload-examples.git
-cd cvm-workload-examples/sglang-qwen4-35b-a3b
+cd sglang-qwen4-35b-a3b
 mkdir -p .runtime
 atakit workload build -d . --engine podman --signing-key publisher -o .runtime
 ```
@@ -156,6 +159,11 @@ Use the Python environment created above. These tests run without a GPU.
 ```
 
 ## Verify with a local verifierd
+
+[Start the pinned public verifierd image](../README.md#verifierd-v010)
+on the client machine. The client sends `target_portal` to
+`/v1/verify/portal/chain` or `/v1/verify/portal/trust-packs` according to
+the trust file you select.
 
 Use `--verifierd http://127.0.0.1:19372 --trust-file trust.json` with
 `--base-image` and `--workload` set to the expected publisher-qualified references.

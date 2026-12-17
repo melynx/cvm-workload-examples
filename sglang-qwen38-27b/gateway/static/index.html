@@ -203,6 +203,13 @@ function setBadge(id, cls, text) {
   el.textContent = text;
 }
 
+function verifierCommand() {
+  return `# Use your own trust.json and expected publisher-qualified references.
+python3 client/verify_endpoint.py --host ${window.location.hostname} \\
+  --verifierd http://127.0.0.1:19372 --trust-file trust.json \\
+  --base-image "$BASE_IMAGE_REF" --workload "$WORKLOAD_REF" --out ./server.crt`;
+}
+
 function renderClientSnippet() {
   if (!currentInfo) return;
   const ep = currentInfo.endpoint;
@@ -212,7 +219,7 @@ function renderClientSnippet() {
   const certSha = currentInfo.tls.cert_sha256;
   const snippets = {
     openwebui: `# 1. Verify CVM + GPU attestation & save verified server.crt first:
-python3 client/verify_endpoint.py --host ${host} --out ./server.crt
+${verifierCommand()}
 
 # 2. Launch OpenWebUI pinned to the attested self-signed cert:
 docker run -d -p 3000:8080 \\
@@ -316,15 +323,7 @@ async function refreshInfo() {
     if (data.portal.reachable) setBadge("badge-portal", "ok", "Portal: CONNECTED");
     else setBadge("badge-portal", "err", "Portal: unreachable");
 
-    const host = data.endpoint.public_ip || window.location.hostname || "CVM_HOST";
-    document.getElementById("a-cli").textContent =
-`# Verify directly with atakit-verifierd (running on your machine):
-curl -sS -X POST http://127.0.0.1:19372/v1/verify -H 'Content-Type: application/json' -d '{
-  "portal": {"host": "${host}", "port": ${data.endpoint.portal_port}},
-  "base_image": "<PUBLISHER>/automata-linux:v0.4.0",
-  "workload": "<PUBLISHER>/${data.workload}:v0.1.0",
-  "require_gpu": true
-}' | jq '{verified, session_id, gpu, passed: ([.checks[] | select(.valid)] | length), total: (.checks | length)}'`;
+    document.getElementById("a-cli").textContent = verifierCommand();
 
     renderClientSnippet();
   } catch (e) {

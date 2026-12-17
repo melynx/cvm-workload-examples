@@ -970,7 +970,17 @@ const esc=value=>String(value??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const short=value=>{const s=String(value??'—');return s.length>30?s.slice(0,14)+'…'+s.slice(-12):s};
 const rows=items=>items.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
 const sourceText=value=>Object.keys(value||{}).length?JSON.stringify(value):'No trust-input provenance reported';
-const verifierRows=verifier=>{const config=verifier?.config?.body||{}, verification=verifier?.verification||{}, body=verification.body||{};return rows([['Endpoint',verifier?.endpoint],['Trust mode',verifier.authority],['HTTP',verification.status],['Verified',body.verified],['Session',short(body.session_id)],['Binding',body.binding_mode],['Platforms',(config.supported_platforms||[]).join(', ')],['Allowed ports',(config.portal_allowed_ports||[]).join(', ')]]);};
+const verifierRows=verifier=>{
+  const config=verifier?.config?.body||{}, verification=verifier?.verification||{}, body=verification.body||{};
+  const ranges=config.portal_allowed_cidrs;
+  return rows([
+    ['Endpoint',verifier?.endpoint],['Trust source',verifier?.authority],
+    ['HTTP',verification.status],['Verified',body.verified],
+    ['Session',short(body.session_id)],['Binding',body.binding_mode],
+    ['Allowed Portal ports',config.portal_allowed_ports?.join(', ')],
+    ['Allowed Portal networks',ranges===null?'No extra restriction':ranges?.join(', ')]
+  ]);
+};
 const packCards=packs=>(packs||[]).map(pack=>`<article class="pack"><h3>${esc(pack.kind)}</h3>${rows([['Issuer',pack.issuer],['Revision',pack.revision],['Digest',pack.digest],['Not before',new Date((pack.not_before||0)*1000).toISOString()],['Not after',new Date((pack.not_after||0)*1000).toISOString()]])}</article>`).join('')||'<article class="pack">No packs reported.</article>';
 const assumptionCards=items=>(items||[]).map(item=>{const details=item.coordinates||item.publisher_keys||item.configuration||{};return `<article class="assumption"><h3>${esc(item.name)}</h3><p>${esc(item.authority)}</p>${rows(Object.entries(details))}<h4>Still assumed or outside this proof</h4><ul>${(item.remaining_assumptions||[]).map(value=>`<li>${esc(value)}</li>`).join('')}</ul></article>`}).join('');
 async function run(){

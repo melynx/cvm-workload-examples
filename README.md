@@ -2,7 +2,7 @@
 
 These source manifests require format 18, Automata Linux v0.4.2 and Atakit v0.8.2.
 Build from source for this version. Older published archives retain their original format.
-Use verifierd v0.1.0 for the peer and dashboard examples.
+The peer and dashboard manifests pin [verifierd v0.1.0](#verifierd-v010) by digest.
 
 These examples run on confidential VMs. For examples registered on Hoodi,
 you can pull prebuilt archives from GitHub Releases. Build the examples
@@ -16,7 +16,7 @@ the Hoodi quick start below.
 | [fedora-oci](fedora-oci/) | `v0.0.17` | Fedora shell-in box with SSH and debugging/networking tools |
 | [multi-container-example](multi-container-example/) | `v0.5.5` | Three containers sharing a persistent disk and container network |
 | [baby-container-tester](baby-container-tester/) | `v0.2.0` | Portable TDX/SEV-SNP baby-container image, lifecycle, and payload-size dashboard |
-| [peer-attestation-demo](peer-attestation-demo/) | `v0.0.6` source | Two CVMs verify current sessions through `atakit-verifierd`; its encrypted-message framing is not a secure channel |
+| [peer-attestation-demo](peer-attestation-demo/) | `v0.0.7` source | Two CVMs verify current sessions through `atakit-verifierd`; its encrypted-message framing is not a secure channel |
 | [iperf-benchmark](iperf-benchmark/) | `v0.1.3` | Minimal iperf3 server for TCP/UDP throughput testing |
 | [remote-log-smoke](remote-log-smoke/) | `v0.1.3` | Remote log collection through a Fluent Bit sidecar |
 | [storage-ip-env-smoke](storage-ip-env-smoke/) | `v0.1.3` | Data-disk, non-empty IP, environment, and baby-container storage smoke test |
@@ -57,19 +57,15 @@ Published platform profiles:
 
 ## Prerequisites
 
-- Rust and Cargo.
+- Atakit CLI v0.8.2 for workload builds and deployments.
 - `git`, `curl`, and either Docker or Podman.
 - Google Cloud CLI authenticated for a project that can create confidential VM
   instances in the selected zone.
 - A Hoodi-funded gas key and an owner key for CVM registration.
 
-Install the atakit CLI:
-
-```sh
-git clone https://github.com/automata-network/atakit.git
-cd atakit
-cargo install --path crates/atakit-cli
-```
+Check that `atakit --version` prints `atakit 0.8.2`. The CLI is distributed
+separately. Anyone can pull the [public verifierd image](#verifierd-v010)
+without access to the CLI repository.
 
 Store keys as hex strings:
 
@@ -377,3 +373,56 @@ atakit workload push my-service:v0.0.1
 
 Consumers can then point atakit at your workload repository and pull the same
 `name:version`.
+
+## verifierd v0.1.0
+
+The peer demo and Portal dashboard use the public
+[Linux AMD64 image](https://github.com/orgs/automata-network/packages/container/package/atakit-verifierd).
+Atakit pulls it without a GHCR login when building the workload. Rebuild
+the workload and check its new measurements when you change the image.
+
+```toml
+[dependencies.atakit-verifierd]
+image = "ghcr.io/automata-network/atakit-verifierd@sha256:edb348f440bd878750eeb4f28ee516c99f82bfc8abbd6260bd136b537ed6cf13"
+```
+
+**Verify the image before building.** Atakit bundles the downloaded
+verifier in the `.atawl` and includes its identity in the workload
+measurement. Confirm the digest with a release source you trust.
+A digest from an untrusted manifest alone cannot establish who built the image.
+
+Run this check from the workload directory with Podman and Python 3.11 or
+newer. It reads the dependency from `atakit-workload.toml` and prints the
+downloaded image's manifest digest.
+
+```sh
+image=$(python3 -c 'import tomllib; print(tomllib.load(open("atakit-workload.toml", "rb"))["dependencies"]["atakit-verifierd"]["image"])') &&
+  podman pull --quiet --platform linux/amd64 "$image" >/dev/null &&
+  podman image inspect --format '{{.Digest}}' "$image"
+```
+
+Stop if the check fails or the printed digest differs from the trusted
+`sha256:…` value after `@`. Before publishing, run
+`atakit workload info <archive.atawl>` and check the `atakit-verifierd`
+image reference. Changing the verifier requires a new build and updated
+workload measurements.
+
+For the Qwen clients, start the same verifier on your own machine.
+Keep this terminal open and run the client in another terminal.
+
+```sh
+podman run --rm --platform linux/amd64 -p 127.0.0.1:19372:9100 \
+  ghcr.io/automata-network/atakit-verifierd@sha256:edb348f440bd878750eeb4f28ee516c99f82bfc8abbd6260bd136b537ed6cf13
+```
+
+Check readiness with `curl -fsS http://127.0.0.1:19372/v1/health`.
+Supply your own expected `base_image`, `workload` and trust inputs in
+every JSON request. Choose one POST route per verification.
+
+| Evidence | Registry (`chain`) | Signed packs (`trust_packs`) |
+|---|---|---|
+| Live `target_portal` | `/v1/verify/portal/chain` | `/v1/verify/portal/trust-packs` |
+| `session_evidence` and your original `expected_challenge` | `/v1/verify/session-bundle/chain` | `/v1/verify/session-bundle/trust-packs` |
+
+The image digest pins the verifier software. Choose registry settings or
+trust-pack publisher keys independently of the peer you are verifying.
