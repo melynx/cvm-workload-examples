@@ -107,25 +107,29 @@ def fetch_verifierd_report(
     verifierd_url: str,
     host: str,
     portal_port: int,
-    base_image: str | None,
-    workload: str | None,
+    base_image: str,
+    workload: str,
+    trust: dict,
 ) -> dict:
-    body: dict = {
-        "portal": {"host": host, "port": portal_port},
+    if not base_image or not workload:
+        raise ValueError("expected base image and workload references are required")
+    if not isinstance(trust, dict) or set(trust) not in ({"chain"}, {"trust_packs"}):
+        raise ValueError("supply exactly one chain or trust_packs object")
+    route = "chain" if "chain" in trust else "trust-packs"
+    body = {
+        **trust,
+        "target_portal": {"host": host, "port": portal_port},
+        "base_image": base_image,
+        "workload": workload,
         "require_gpu": True,
     }
-    if base_image:
-        body["base_image"] = base_image
-    if workload:
-        body["workload"] = workload
-
     req = urllib.request.Request(
-        f"{verifierd_url.rstrip('/')}/v1/verify",
+        f"{verifierd_url.rstrip('/')}/v1/verify/portal/{route}",
         data=json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=300) as resp:
+    with urllib.request.urlopen(req, timeout=370) as resp:
         if resp.status != 200:
             raise RuntimeError(f"verifierd returned HTTP {resp.status}")
         return json.loads(resp.read().decode("utf-8"))
@@ -228,6 +232,7 @@ def main() -> int:
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--verifierd", help="URL of your local atakit-verifierd (e.g. http://127.0.0.1:19372)")
     src.add_argument("--report", type=Path, help="JSON report produced by `atakit cloud verify-session --require-gpu --report ...`")
+    ap.add_argument("--trust-file", type=Path, help="Local JSON file with one chain or trust_packs object")
     ap.add_argument("--base-image", help="Expected base image ref (used with --verifierd)")
     ap.add_argument("--workload", help="Expected workload ref (used with --verifierd)")
     ap.add_argument(
@@ -241,6 +246,8 @@ def main() -> int:
 
     # 1. Establish attested session_id + session_pubkey outside the CVM.
     if args.verifierd:
+        if not (args.trust_file and args.base_image and args.workload):
+            ap.error("--verifierd requires --trust-file, --base-image and --workload")
         print(f"[1/4] Verifying CVM + GPU attestation via {args.verifierd} ...")
         report = fetch_verifierd_report(
             verifierd_url=args.verifierd,
@@ -248,6 +255,7 @@ def main() -> int:
             portal_port=args.portal_port,
             base_image=args.base_image,
             workload=args.workload,
+            trust=json.loads(args.trust_file.read_text()),
         )
     else:
         print(f"[1/4] Loading verified session report from {args.report} ...")

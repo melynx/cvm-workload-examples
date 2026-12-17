@@ -1,4 +1,4 @@
-format = 5
+format = 18
 
 [package]
 measured-data = ["/config.txt"]
@@ -26,13 +26,13 @@ HELPER_URL = "http://helper:3101/status"
 disk = "feature-data"
 base-path = "/workload-rw"
 mount-path = "/mnt/rw"
-read-only = false
+access = ["read", "write"]
 
 [workload.storage.ro]
 disk = "feature-data"
 base-path = "/workload-ro"
 mount-path = "/mnt/ro"
-read-only = true
+access = ["read"]
 
 [dependencies.helper]
 image = { build = ".", containerfile = "Containerfile.helper" }
@@ -48,7 +48,7 @@ HELPER_PORT = "3101"
 disk = "feature-data"
 base-path = "/helper"
 mount-path = "/mnt/helper"
-read-only = false
+access = ["read", "write"]
 
 [baby-container]
 enabled = true
@@ -72,11 +72,8 @@ base-path = "/baby"
 mount-path = "/workspace"
 retention = "session"
 scope = "instance"
-read-only = false
-
-[baby-container.slots.smoke-worker.storage.workspace.permissions]
-baby = "rw"
-parent = "none"
+access = ["read", "write"]
+parent-access = []
 
 [disks.feature-data]
 index = 10

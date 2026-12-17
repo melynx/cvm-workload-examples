@@ -26,7 +26,7 @@ binding. Do not copy its encrypted-message protocol into an application.
    sign the public key through `POST /sign-message`.
 2. Each node sends its claimed session identifier, signed ephemeral key, and
    signature to its peer.
-3. The receiver calls `atakit-verifierd` `POST /v1/verify` with the peer portal
+3. The receiver calls `atakit-verifierd` `POST /v1/verify/portal/chain` with the peer portal
    host and port from its per-instance configuration and the expected
    publisher-qualified base-image and workload references.
 4. The receiver requires the claimed session identifier to equal the verified
@@ -38,9 +38,10 @@ binding. Do not copy its encrypted-message protocol into an application.
    encrypted-message demonstration.
 
 `atakit-verifierd` performs the full portal TLS and current-session evidence
-verification. The selected `VERIFIERD_TRUST_MODE` controls whether the trust
-authority is the chain, trust packs, or explicit operator inputs. This workload
-currently selects `chain` in `atakit-workload.toml`.
+verification. The caller supplies the measured RPC URL, numeric chain ID and
+registry in a `chain` object on each request. Set the three `CHAIN_AUTHORITY_*`
+variables in the manifest to a trusted registry before building. The peer
+supplies only the destination in `target_portal`.
 
 ## Build inputs
 
@@ -110,6 +111,8 @@ python mock_verifierd.py 9100 \
 # Terminal 4
 AGENT_SOCKET=/tmp/agent-alpha.sock NODE_NAME=alpha \
 PEER_PORTAL_HOST=beta PEER_PORTAL_PORT=2024 \
+CHAIN_AUTHORITY_RPC_URL=http://localhost:8545 CHAIN_AUTHORITY_CHAIN_ID=31337 \
+CHAIN_AUTHORITY_SESSION_REGISTRY=0x1111111111111111111111111111111111111111 \
 VERIFIERD_URL=http://127.0.0.1:9100 \
 EXPECTED_BASE_IMAGE_REF=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/automata-linux:v1 \
 EXPECTED_WORKLOAD_REF=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/peer-attestation-demo:v1 \
@@ -118,6 +121,8 @@ DASHBOARD_PORT=3000 PEER_PORT=4000 python node.py
 # Terminal 5
 AGENT_SOCKET=/tmp/agent-beta.sock NODE_NAME=beta \
 PEER_PORTAL_HOST=alpha PEER_PORTAL_PORT=2024 \
+CHAIN_AUTHORITY_RPC_URL=http://localhost:8545 CHAIN_AUTHORITY_CHAIN_ID=31337 \
+CHAIN_AUTHORITY_SESSION_REGISTRY=0x1111111111111111111111111111111111111111 \
 VERIFIERD_URL=http://127.0.0.1:9100 \
 EXPECTED_BASE_IMAGE_REF=0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/automata-linux:v1 \
 EXPECTED_WORKLOAD_REF=0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/peer-attestation-demo:v1 \

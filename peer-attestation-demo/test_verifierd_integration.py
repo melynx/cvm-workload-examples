@@ -33,12 +33,16 @@ def success_response(session):
     }
 
 
+CHAIN = {"rpc_url": "https://rpc.example", "chain_id": 31337, "session_registry": "0x" + "11" * 20}
+
+
 class VerifierHandler(BaseHTTPRequestHandler):
     response_status = 200
     response_body = {}
     request_body = None
 
     def do_POST(self):
+        type(self).route = self.path
         length = int(self.headers["Content-Length"])
         type(self).request_body = json.loads(self.rfile.read(length))
         body = json.dumps(type(self).response_body).encode()
@@ -71,13 +75,15 @@ class VerifierdHttpTests(unittest.TestCase):
             {"host": "beta.example", "port": 2024},
             BASE_IMAGE,
             WORKLOAD,
-            f"http://127.0.0.1:{self.server.server_port}",
+            f"http://127.0.0.1:{self.server.server_port}", CHAIN,
         )
+        self.assertEqual(VerifierHandler.route, "/v1/verify/portal/chain")
         self.assertTrue(result["verified"])
         self.assertEqual(
             VerifierHandler.request_body,
             {
-                "portal": {"host": "beta.example", "port": 2024},
+                "chain": CHAIN,
+                "target_portal": {"host": "beta.example", "port": 2024},
                 "base_image": BASE_IMAGE,
                 "workload": WORKLOAD,
             },
@@ -97,10 +103,12 @@ class VerifierdHttpTests(unittest.TestCase):
                 {"host": "beta.example", "port": 2024},
                 BASE_IMAGE,
                 WORKLOAD,
-                f"http://127.0.0.1:{self.server.server_port}",
+                f"http://127.0.0.1:{self.server.server_port}", CHAIN,
             )
 
 
+@mock.patch.dict("os.environ", CHAIN_AUTHORITY_RPC_URL=CHAIN["rpc_url"],
+                 CHAIN_AUTHORITY_CHAIN_ID="31337", CHAIN_AUTHORITY_SESSION_REGISTRY=CHAIN["session_registry"])
 class HandshakeBindingTests(unittest.TestCase):
     def setUp(self):
         node.STATE = node.NodeState()

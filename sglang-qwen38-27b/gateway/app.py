@@ -418,11 +418,18 @@ def build_app(state: GatewayState, *, allow_inference: bool) -> web.Application:
             try:
                 host_target = state.public_ip or state.internal_ip or "host.containers.internal"
                 vbody = {
-                    "portal": {"host": host_target, "port": state.portal_port},
+                    "target_portal": {"host": host_target, "port": state.portal_port},
+                    "base_image": os.environ["EXPECTED_BASE_IMAGE_REF"],
+                    "workload": os.environ["EXPECTED_WORKLOAD_REF"],
+                    "chain": {
+                        "rpc_url": os.environ["CHAIN_AUTHORITY_RPC_URL"],
+                        "chain_id": int(os.environ["CHAIN_AUTHORITY_CHAIN_ID"]),
+                        "session_registry": os.environ["CHAIN_AUTHORITY_SESSION_REGISTRY"].lower(),
+                    },
                     "require_gpu": True,
                 }
                 async with state.http().post(
-                    f"{state.verifierd_url}/v1/verify",
+                    f"{state.verifierd_url}/v1/verify/portal/chain",
                     json=vbody,
                     timeout=aiohttp.ClientTimeout(total=60),
                 ) as vresp:

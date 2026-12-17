@@ -6,4 +6,6 @@ COPY app.py .
 ENV PYTHONUNBUFFERED=1
 EXPOSE 3300
 
+# Portal owns the client socket by UID. The verifierd socket uses group 1000.
+USER 0:1000
 CMD ["python", "-u", "app.py"]

@@ -1,4 +1,4 @@
-format = 17
+format = 18
 
 # Confidential GPU inference workload serving Qwen/Qwen4-35B-A3B-FP8 (56.04 GiB native FP8
 # hybrid Gated DeltaNet + Qwen Sparse Attention MoE, 35B total / 3B active + 20B FP8 PLE)

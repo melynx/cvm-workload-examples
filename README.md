@@ -1,5 +1,9 @@
 # CVM Workload Examples
 
+These source manifests require format 18, Automata Linux v0.4.2 and Atakit v0.8.2.
+Build from source for this version. Older published archives retain their original format.
+Use verifierd v0.1.0 for the peer and dashboard examples.
+
 These examples run on confidential VMs. For examples registered on Hoodi,
 you can pull prebuilt archives from GitHub Releases. Build the examples
 marked **source** locally with `atakit workload build`. For the Qwen4 GPU
@@ -20,14 +24,14 @@ the Hoodi quick start below.
 | [portal-pr-regression-smoke](portal-pr-regression-smoke/) | `v0.1.3` | Regression coverage for portal baby-container capability and storage behavior |
 | [portal-socket-dashboard](portal-socket-dashboard/) | `v0.3.0` source | GCP TDX dashboard that compares Solidity-registry and signed trust-pack verifier authorities over the same portal socket evidence |
 
-The Hoodi quick start uses `automata-linux:v0.3.0-debug`. The quick
+The Hoodi quick start uses `automata-linux:v0.4.2-debug`. The quick
 start below follows the GCP TDX `c3-standard-4` path previously validated on
 Hoodi.
 
 Hoodi releases other than `storage-ip-env-smoke:v0.1.3` whitelist only
-`automata-linux:v0.3.0-debug`. The existing
+`automata-linux:v0.4.2-debug`. The existing
 `storage-ip-env-smoke:v0.1.3` release keeps an empty blacklist and permits
-`automata-linux:v0.3.0-debug`.
+`automata-linux:v0.4.2-debug`.
 
 For a fuller deployment walkthrough, see
 [docs/hoodi-deployment.md](docs/hoodi-deployment.md).
@@ -36,7 +40,7 @@ For a fuller deployment walkthrough, see
 
 Current published base image:
 
-- Image: `automata-linux:v0.3.0-debug`
+- Image: `automata-linux:v0.4.2-debug`
 - Hoodi base image ID:
   `0x2fdcb9f3ffdcaaf693739c5bdec264f8f5d2404d7a268bf407e62ef9a2439445`
 - GitHub release:
@@ -127,7 +131,7 @@ chain = "hoodi"
 registration = "required"
 owner_key = "owner"
 gas_wallet = "gas"
-image = "automata-linux:v0.3.0-debug"
+image = "automata-linux:v0.4.2-debug"
 
 [cloud.providers.gcp-tdx]
 platform = "gcp"
@@ -147,7 +151,7 @@ serial-port-enable = "true"
 Pull the published base image:
 
 ```sh
-atakit image pull automata-linux:v0.3.0-debug gcp
+atakit image pull automata-linux:v0.4.2-debug gcp
 ```
 
 Pull and verify the published workload archives:

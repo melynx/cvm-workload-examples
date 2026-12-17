@@ -1,17 +1,25 @@
-# Portal socket and dual-verifier dashboard
+# Portal socket and verifierd dashboard
 
-This GCP Intel TDX workload runs the portal regression checks for items 1–5.
-It also sends one challenge-bound session evidence bundle to two real
-`atakit-verifierd` containers:
+The dashboard uses one stateless verifierd on a private Unix socket.
+The parent and the verifier share a format 18 directory. The socket peer
+does not mount it. The dashboard submits the same format 3 session evidence
+and challenge twice.
 
-- `verifierd-chain` reads measurement, workload, and GCP AK-root policy from
-  the Solidity registry graph rooted at the measured `SessionRegistry`.
-- `verifierd-trust-pack` reads the same policy from signed
-  `collateral-trust` and `workload-trust` `.atatp` files.
+- `POST /v1/verify/session-bundle/chain` sends the measured registry settings.
+- `POST /v1/verify/session-bundle/trust-packs` sends both signed archives
+  as unpadded base64url and their measured publisher public keys.
 
-Both daemons use the default Automata Hoodi on-chain PCCS source for Intel TDX
-DCAP collateral. Automata transports Intel-signed collateral. It does not
-become the measurement-policy authority.
+Both calls check Intel TDX collateral online by default.
+
+The dashboard image uses `USER 0:1000`. UID 0 lets it use its own Portal
+socket. GID 1000 matches the verifierd socket group. Both services use
+`gid-group = "verifier"` so the group maps to the same host group.
+Keep the verifierd socket at mode `0660`. The dashboard mounts the
+directory read-only and can still connect to the socket.
+
+The dashboard collects the three pre-session responses before opening
+its HTTP listener. Portal waits for `/healthz` using `[workload.readiness]`.
+This keeps session registration from racing the checks for HTTP 503.
 
 The dashboard is available on TCP port 3300. The machine-readable result is
 available at `/api/snapshot`.
@@ -23,7 +31,7 @@ curl -fsS http://VM_IP:3300/api/snapshot | jq
 The dashboard shows:
 
 - the chain verifier's authority coordinates and observed trust-input sources;
-- each loaded trust pack's kind, issuer, revision, validity window, and digest;
+- each verified trust pack's kind, issuer, revision, validity window, and digest;
 - the measured trust-pack publisher public keys;
 - the session binding reported by each verifier;
 - the shared Intel TDX collateral source;
@@ -84,7 +92,7 @@ The helper performs these steps in order:
 1. It stages the workload source and injects the supplied chain RPC URL, chain
    ID, and `SessionRegistry` address into the measured environment.
 2. It runs `atakit-imgbuild measurement-pack` for
-   `automata-linux:v0.3.0-debug` unless `--measurement-pack` supplies an
+   `automata-linux:v0.4.2-debug` unless `--measurement-pack` supplies an
    existing pack.
 3. It builds `portal-socket-dashboard-v0.3.0.atawl`.
 4. It builds `collateral.atatp` from the trusted GCP AK root.
@@ -117,14 +125,9 @@ atakit cloud deploy \
   --target GCP_TDX_REGISTRATION_OFF_TARGET
 ```
 
-The `VERIFIERD_*` variables in `atakit-workload.toml` are measured manifest
-environment. The two `.atatp` files are unmeasured bytes, but their signatures,
-validity windows, kinds, and publisher keys are checked before the trust-pack
-daemon starts.
-
-The workload does not set `VERIFIERD_COLLATERAL_TRUST_PACK_SHA256` or
-`VERIFIERD_WORKLOAD_TRUST_PACK_SHA256`. Pinning the workload pack inside the
-same workload archive would create a circular input: the archive is needed to
-build the pack. The dashboard reports the exact loaded digests and states the
-resulting assumption: either measured publisher may replace its pack with a
-different correctly signed and unexpired pack.
+The workload measures the publisher public keys and the registry settings.
+The dashboard reads both archives from unmeasured data on each check.
+Verifierd validates their signatures and validity windows. The results show
+which digests were used. The workload accepts any current pack from the
+corresponding trusted publisher. Pinning the workload pack inside the same
+workload would create a circular dependency.

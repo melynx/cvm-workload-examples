@@ -8,13 +8,13 @@
 # Demonstrates: dependencies, shared disks, inter-container networking,
 # per-container environment, depends_on ordering.
 
-format = 5
+format = 18
 
 [workload]
 name = "multi-container-example"
 version = "v0.5.5"
 base-image-mode = "whitelist"
-base-image = ["0xaef8fc89416f01494ec6534de68d30aab26d7598db8a05967b0ba7d3ecb259d2/automata-linux:v0.3.0-debug"]
+base-image = ["0xaef8fc89416f01494ec6534de68d30aab26d7598db8a05967b0ba7d3ecb259d2/automata-linux:v0.4.2-debug"]
 image = { build = ".", containerfile = "Containerfile" }
 ports = ["3000:3000"]
 restart = "unless-stopped"
@@ -23,7 +23,7 @@ restart = "unless-stopped"
 disk = "shared-data"
 base-path = "/"
 mount-path = "/shared"
-read-only = false
+access = ["read", "write"]
 
 # ── workers ──────────────────────────────────────────────────────
 
@@ -40,7 +40,7 @@ WORKER_PORT = "3001"
 disk = "shared-data"
 base-path = "/"
 mount-path = "/shared"
-read-only = false
+access = ["read", "write"]
 
 [dependencies.worker-b]
 image = { build = ".", containerfile = "Containerfile.worker" }
@@ -56,7 +56,7 @@ WORKER_PORT = "3002"
 disk = "shared-data"
 base-path = "/"
 mount-path = "/shared"
-read-only = false
+access = ["read", "write"]
 
 # ── shared persistent disk ───────────────────────────────────────
 
