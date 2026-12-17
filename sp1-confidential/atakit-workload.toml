@@ -1,0 +1,37 @@
+format = 18
+
+[workload]
+name = "sp1-confidential"
+version = "v0.1.0"
+image = { build = "./gateway", containerfile = "Containerfile" }
+base-image-mode = "blacklist"
+depends_on = ["worker"]
+ports = ["8000:8000/tcp", "8443:8443/tcp"]
+atakit-portal = true
+gpu = false
+ip-env = true
+restart = "unless-stopped"
+boot-disk-size = "60GB"
+
+[workload.attributes]
+"atakit.attestation.v1.tee.platform-profiles.allowed" = ["gcp-sev"]
+
+[dependencies.worker]
+image = { build = "./worker", containerfile = "Containerfile" }
+gpu = true
+shm-size = "8GB"
+atakit-portal = false
+restart = "unless-stopped"
+nofile = 65536
+
+# SP1 extracts an executable native runner. Guest /tmp and /run are noexec.
+[dependencies.worker.storage.runner]
+disk = "runner"
+base-path = "/sp1"
+mount-path = "/runner"
+access = ["read", "write", "execute"]
+
+[disks.runner]
+index = 10
+size = "10GB"
+encryption = { unlock_method = ["tpm"], bind = ["baseimage", "workload"] }

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090a11">
+<title>Proof Studio · Automata</title>
+<link rel="stylesheet" href="/style.css">
+<script defer src="/crystal.js"></script>
+<script defer src="/app.js"></script>
+</head>
+<body>
+<svg aria-hidden="true" class="sprites" xmlns="http://www.w3.org/2000/svg">
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 21 6v6q0 6-9 10-9-4-9-10V6Z"/><path d="m8 12 3 3 5-6"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+<symbol id="replay" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><path d="M12 8v5l3 2"/></symbol>
+<symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5ZM14 2v6h5M9 12h6m-6 4h4"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8Z" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+<symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10"/></symbol>
+<symbol id="timer" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8.5"/><path d="M10 2h4m-2 7v5l3 1M18 7l2-2"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+<symbol id="chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+</svg>
+<header><div class="wrap bar">
+<div class="brand"><svg viewBox="0 0 40 36" width="38" fill="none"><defs><linearGradient id="mark" x2=".8" y2="1"><stop stop-color="#faf6ff"/><stop offset="1" stop-color="#835aff"/></linearGradient></defs><path fill="url(#mark)" d="M1 32 18 3h7L8 32zm11 0L27 6l4 7-11 19zm12 0 7-12 7 12Z"/></svg>Automata</div>
+<span class="slash">/</span><span class="product">Proof Studio</span>
+<div class="spacer"></div>
+<span id="local" class="tiny"><i></i>Client connected</span>
+<button id="history" class="sub"><svg><use href="#replay"/></svg>Run history</button>
+</div></header>
+<main class="wrap">
+<section class="intro"><div><h1>Confidential prover</h1><p>Replay Ethereum with RSP, prove it on a confidential GPU and verify it locally.</p></div>
+<button id="machine" class="machine"><svg><use href="#chip"/></svg><span id="instance">Prover details</span><svg><use href="#next"/></svg></button>
+</section>
+<div id="notice" role="alert" hidden></div>
+<div class="grid">
+<article class="card job">
+<div class="scene"><canvas aria-hidden="true" id="art"></canvas>
+<div class="over"><span class="net"><svg viewBox="0 0 22 32" width="15" fill="currentColor"><path d="M11 0 1 16l10 6 10-6Z"/><path d="M11 24 1 18l10 14 10-14Z"/><path d="M11 0v22l10-6Zm0 24v8l10-14Z" fill="#8177ce"/></svg>Ethereum Mainnet</span><button id="motion" class="icon" aria-label="Pause animation"></button></div>
+<div id="reads" hidden><strong id="phase"></strong><span id="counts"></span></div>
+</div>
+<div class="config">
+<div class="row"><span id="mode" class="eyebrow">Execution proof</span><span class="version">SP1 · Compressed</span></div>
+<div class="row blockrow"><label id="pick"><span id="height"></span><svg><use href="#next"/></svg><select aria-label="Ethereum block" id="block"></select></label>
+<button class="copy" id="copyhash" title="Copy block hash"><span id="hash"></span><svg><use href="#copy"/></svg></button></div>
+<p id="hint" hidden>Pin the head at click time. State reads can take several minutes.</p>
+<div id="numbers" class="numbers"><span id="tx"></span><b></b><span id="gas"></span><b></b><span id="date"></span></div>
+<div class="actions"><button id="prove" class="primary" disabled>Connect to client</button><button id="replayRun" class="secondary" disabled><svg><use href="#replay"/></svg>Replay</button></div>
+</div></article>
+<article class="card audit">
+<div class="row audithead"><h2>Verification trail</h2><span class="timer"><svg><use href="#timer"/></svg><span id="time">00:00.0</span></span></div>
+<div id="steps"></div>
+<div class="verdict"><span id="status" aria-live="polite"></span><button id="details" class="link">Inspect evidence <svg><use href="#arrow"/></svg></button></div>
+</article>
+</div>
+<section id="artifacts" hidden><div class="row"><h2>Proof files</h2><span class="tiny" id="runid"></span></div><div id="downloads"></div></section>
+<footer><span>Automata Linux v0.4.2 &nbsp; · &nbsp; SP1 v6.10.0</span><button id="scope" class="link">What does this prove?</button></footer>
+</main>
+<dialog id="panel"><div class="drawerhead"><h2 id="heading"></h2><button class="icon" aria-label="Close" id="dismiss"><svg><use href="#close"/></svg></button></div><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>

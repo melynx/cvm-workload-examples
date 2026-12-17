@@ -1,0 +1,7 @@
+**/target/
+**/__pycache__/
+**/.runtime/
+worker/sp1-fib
+worker/sp1-gpu-server
+worker/libcudart.so.12
+gateway/caller.pub

@@ -1,0 +1,9 @@
+FROM docker.io/library/python:3.12-slim
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
+ENV HOME=/opt/sp1 LD_LIBRARY_PATH=/opt/sp1/lib PYTHONDONTWRITEBYTECODE=1 CUDA_CACHE_DISABLE=1
+COPY --chmod=755 sp1-gpu-server /opt/sp1/.sp1/bin/sp1-gpu-server
+COPY --chmod=644 libcudart.so.12 /opt/sp1/lib/libcudart.so.12
+COPY --chmod=755 sp1-fib /usr/local/bin/sp1-fib
+COPY worker.py /opt/sp1/worker.py
+RUN test "$(/opt/sp1/.sp1/bin/sp1-gpu-server --version)" = 6.10.0 && sp1-fib 2>&1 | grep -q 'usage:'
+ENTRYPOINT ["python3","-u","/opt/sp1/worker.py"]
