@@ -14,7 +14,8 @@ Format-18 ATAKIT confidential GPU workload serving full **BF16 `Qwen/Qwen3.8-27B
 ## Build `.atawl`
 
 ```bash
-cd /home/czl/work/cvm-workload-examples/sglang-qwen38-27b
+# From the root of this checkout
+cd sglang-qwen38-27b
 atakit workload build -d . -o .
 ```
 
@@ -56,7 +57,7 @@ python3 client/verify_endpoint.py \
   --prompt "Hello, confirm your model."
 ```
 
-Or directly via your local `atakit-verifierd`:
+Alternatively, [start verifierd and prepare your trust file](#verify-with-a-local-verifierd), then run the client.
 
 ```bash
 python3 client/verify_endpoint.py \
@@ -99,6 +100,11 @@ python3 -m unittest discover -s tests -v
 ```
 
 ## Verify with a local verifierd
+
+[Start the pinned public verifierd image](../README.md#verifierd-v010)
+on the client machine. The client sends `target_portal` to
+`/v1/verify/portal/chain` or `/v1/verify/portal/trust-packs` according to
+the trust file you select.
 
 Use `--verifierd http://127.0.0.1:19372 --trust-file trust.json` with
 `--base-image` and `--workload` set to the expected publisher-qualified references.

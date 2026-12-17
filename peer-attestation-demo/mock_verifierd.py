@@ -28,7 +28,6 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "portal_allowed_ports": [2024],
                     "portal_allowed_cidrs": None,
-                    "supported_platforms": ["mock"],
                 },
             )
         else:
@@ -43,6 +42,10 @@ class Handler(BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(length))
         except json.JSONDecodeError as error:
             self._json(400, {"checks": [], "errors": [f"invalid JSON: {error}"]})
+            return
+        chain = request.get("chain") if isinstance(request, dict) else None
+        if not isinstance(chain, dict) or not {"rpc_url", "chain_id", "session_registry"} <= chain.keys():
+            self._json(400, {"checks": [], "errors": ["missing chain settings"]})
             return
         portal = request.get("target_portal") or {}
         portal_host = str(portal.get("host", "")).lower()
@@ -76,8 +79,15 @@ class Handler(BaseHTTPRequestHandler):
             "workload_id": _hex_id("workload:" + workload),
             "base_image_id": _hex_id("base-image:" + base_image),
             "binding_mode": "chain",
-            "binding_chain_id": 0,
-            "binding_registry": "0x" + "00" * 20,
+            "binding_chain_id": chain["chain_id"],
+            "binding_registry": chain["session_registry"],
+            "gpu": {
+                "status": "not_supplied",
+                "driver_reference": None,
+                "vbios_reference": None,
+                "driver_reference_tag_id": None,
+                "vbios_reference_tag_id": None,
+            },
             "attestation_mode": "emulation",
             "sources": {"inputs": {}},
             "checks": [

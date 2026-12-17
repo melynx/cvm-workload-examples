@@ -45,17 +45,14 @@ supplies only the destination in `target_portal`.
 
 ## Build inputs
 
-The `atakit-verifierd` dependency image is not committed to this repository.
-Package it from the matching `atakit-ng` checkout:
+Atakit pulls the [public verifierd v0.1.0 image](../README.md#verifierd-v010)
+by digest during the build and bundles it in the workload. No GHCR login
+or local verifier archive is required.
 
-```sh
-mkdir -p peer-attestation-demo/images
-cd <atakit-ng-checkout>
-./crates/atakit-verifierd/package-image.sh \
-  <cvm-workload-examples-checkout>/peer-attestation-demo/images/atakit-verifierd.tar
-```
+[Verify the downloaded digest](../README.md#verifierd-v010) before
+building. The `.atawl` pins this verifier as part of the measured workload.
 
-Build from the example directory:
+Run the build from the example directory.
 
 ```sh
 atakit workload build -d .

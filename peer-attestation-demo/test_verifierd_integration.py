@@ -1,10 +1,13 @@
 import json
 import threading
 import unittest
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import mock_agent
+import mock_verifierd
 import node
 import protocol
 
@@ -54,6 +57,36 @@ class VerifierHandler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+
+class MockVerifierdTests(unittest.TestCase):
+    def test_config_and_chain_request(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), mock_verifierd.Handler)
+        self.addCleanup(server.server_close)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+        url = f"http://127.0.0.1:{server.server_port}"
+        with urllib.request.urlopen(url + "/v1/config", timeout=5) as response:
+            self.assertEqual(json.load(response), {
+                "portal_allowed_ports": [2024], "portal_allowed_cidrs": None,
+            })
+        body = {"target_portal": {"host": "alpha", "port": 2024},
+                "base_image": BASE_IMAGE, "workload": WORKLOAD}
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(url + "/v1/verify/portal/chain", json.dumps(body).encode(), timeout=5)
+        with error.exception as response:
+            self.assertEqual(response.code, 400)
+            self.assertIn("chain", json.load(response)["errors"][0])
+        with mock.patch.dict(mock_verifierd.SESSIONS, {"alpha:2024": "session.json"}), \
+                mock.patch("builtins.open", mock.mock_open(read_data="{}")):
+            with urllib.request.urlopen(url + "/v1/verify/portal/chain",
+                                        json.dumps(dict(body, chain=CHAIN)).encode(), timeout=5) as response:
+                result = json.load(response)
+        self.assertEqual(result["binding_chain_id"], CHAIN["chain_id"])
+        self.assertEqual(result["binding_registry"], CHAIN["session_registry"])
+        self.assertEqual(result["gpu"]["status"], "not_supplied")
 
 
 class VerifierdHttpTests(unittest.TestCase):

@@ -3,13 +3,16 @@
 The dashboard uses one stateless verifierd on a private Unix socket.
 The parent and the verifier share a format 18 directory. The socket peer
 does not mount it. The dashboard submits the same format 3 session evidence
-and challenge twice.
+and challenge twice. Each request carries the expected `base_image` and
+`workload`, the `session_evidence` and the original `expected_challenge`.
 
 - `POST /v1/verify/session-bundle/chain` sends the measured registry settings.
 - `POST /v1/verify/session-bundle/trust-packs` sends both signed archives
   as unpadded base64url and their measured publisher public keys.
 
 Both calls check Intel TDX collateral online by default.
+`GET /v1/config` reports only the allowed Portal ports and network ranges.
+The dashboard reads trust details from each verification response.
 
 The dashboard image uses `USER 0:1000`. UID 0 lets it use its own Portal
 socket. GID 1000 matches the verifierd socket group. Both services use
@@ -57,15 +60,12 @@ that relies on registration must separately require chain-bound evidence.
 
 ## Build inputs
 
-The verifier image and generated trust packs are not committed. First package
-the verifier image from the matching `atakit-ng` checkout:
+Atakit pulls the [public verifierd v0.1.0 image](../README.md#verifierd-v010)
+by digest during the build and bundles it in the workload. No GHCR login
+or local verifier archive is required.
 
-```sh
-mkdir -p portal-socket-dashboard/images
-cd <atakit-ng-checkout>
-./crates/atakit-verifierd/package-image.sh \
-  <cvm-workload-examples-checkout>/portal-socket-dashboard/images/atakit-verifierd.tar
-```
+[Verify the downloaded digest](../README.md#verifierd-v010) before
+building. The `.atawl` pins this verifier as part of the measured workload.
 
 You also need a GCP vTPM AK root certificate that you already trust. Treat it
 as a publisher input. Do not trust a new root only because the session under

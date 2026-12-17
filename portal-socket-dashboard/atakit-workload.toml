@@ -62,7 +62,7 @@ EXPECTED_BASE_IMAGE_REF = "0xaef8fc89416f01494ec6534de68d30aab26d7598db8a05967b0
 EXPECTED_WORKLOAD_REF = "0xaef8fc89416f01494ec6534de68d30aab26d7598db8a05967b0ba7d3ecb259d2/portal-socket-dashboard:v0.3.0"
 
 [dependencies.atakit-verifierd]
-image = { file = "./images/atakit-verifierd.tar" }
+image = "ghcr.io/automata-network/atakit-verifierd@sha256:edb348f440bd878750eeb4f28ee516c99f82bfc8abbd6260bd136b537ed6cf13"
 restart = "unless-stopped"
 gid-group = "verifier"
 atakit-portal = false
